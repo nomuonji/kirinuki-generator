@@ -1,41 +1,24 @@
-# ClipAI reference editing research — evidence ledger
+# Reference editing profiles (measured 2026-12-11)
 
-Status: **blocked on viewing the reference videos**. This is not an approved style preset. Do not activate in the automatic publisher or claim visual equivalence.
+Two user-provided MP4s were examined in full via contact sheets (0.5s/1s), plus native 720x1280 frames. No source media or character assets are included. Both are 30fps. The review-only Remotion composition `ReferenceEdit` uses a 720x1280 design space scaled 1.5x. Existing publishing composition remains unchanged.
 
-Target is the Japanese product at https://clipaiapp.com/ associated with https://x.com/newstop3150, not the unrelated products at clipai.online or tryclipai.com.
+## Measured layout
 
-## Confirmed reference candidates (2026-12-11 JST)
+- Airy, 29.267s: white canvas. Main full-width 16:9 source panel y=284–689; inset face panel x=79–641, y=847–1252. Title centered around y=132: pink fill, black outline, light pink glow. Caption normally around y=729; some utterances sit over lower part of source panel instead. Multiple people remain together in crop. The repeated background detail confirms the lower pane is a synchronous rectangular crop, not a separately composited avatar.
+- Dense, 108.563s: black title band y=0–243, game pane y=243–818, face pane y=818–1280, both full width. Title is heavy display lettering, yellow/white/red inline emphasis. Captions center around the pane boundary and span it for two-line events. The lower pane magnifies face/upper torso. Source itself already contains the avatar at its edge; retain the intentional duplication.
 
-| Reference | Evidence | Observed |
-| --- | --- | --- |
-| https://www.youtube.com/watch?v=BjEm_m1H6EY | https://ckworks.jp/vinforadar/video/kirinuki/BjEm_m1H6EY | 30-second clip, 2026-08-15; description explicitly identifies ClipAI as the tool used. |
-| https://www.youtube.com/watch?v=c0vHfdLM25A | https://ckworks.jp/vinforadar/video/kirinuki/c0vHfdLM25A | Description explicitly identifies ClipAI as the tool used. |
+## Editorial decisions observed
 
-These are metadata observations, not observations of frames or audio. Source website and video playback were unavailable in the current research environment. vidIQ short-form viewing requires 10 credits and only 1 renewable credit was available; no paid fallback was executed. The current Keywords Operator deployment does not provide a media downloader. No third-party reference media is committed or published.
+Normal caption is white with thick saturated blue rim and thin light outer rim (dense). Color and size are changed by utterance, not every word. Red/black bold reaction, gold/black bold emphasis, purple fill/white inner/gold outer/pink halo, black/white understated aside, cyan, muted bluish handwritten tension, pink gentle reaction. Airy uses smaller captions in white gap or near source bottom, red/black emphatic caption, cyan, yellow, blue; exact speaker identity cannot be established from color alone. Use literal authored words; preserve phrase boundaries and gaps; never invent dialogue.
 
-## Analysis protocol
+Dense examples: around 9s purple/gold two-line emphasis, ~15s red, ~25s gold, ~46–49s gloomy vertical lines over game pane, ~51–53s comment card, ~60s red, ~78s purple, ~86s hearts, ~94s sparkles. At ~102s red emphasis. These times come from 1s contact sheet observations, not frame-accurate endpoints. Source game transitions and its own visual effects are not automatically editorial effects. Effects must be authored against the video; do not sprinkle randomly.
 
-Use an authorized local recording/export. Run:
+Audio mixed master measured with ffmpeg ebur128: airy -18.7 LUFS, LRA 7.1 LU, true peak -4.7 dBFS; dense -15.8 LUFS, LRA 3.5 LU, true peak +0.2 dBFS. Airy has one low-audio interval at -35dB/250ms (23.836–24.292s); dense none at that threshold. Cannot separate embedded game sounds, music, speech and added SFX or establish edits from final mixed audio alone. Preserve source audio once, separately sequence authorized SFX with explicit gain and timing; do not infer a cut solely from silence or copy the clipped peak.
 
-```sh
-python scripts/inspect_reference.py path/to/reference.mp4 --output reference-analysis --interval 0.25
-```
+## Render contract
 
-Inspect original playback, then all contact sheets and frame samples. Around an actual transition or short animation, inspect the source frame-by-frame, not just the 0.25-second sample grid. Scene candidates and silence intervals are candidates, not edit labels.
+Use `ReferenceEdit` only for review. Input props: `profile`, `videoFileName` (local authorized source), `sourceAspect`, `durationInFrames`, `title` (array of colored segment rows), `gameCrop` and `faceCrop` (normalized source rectangles), optional `gameCrops` and `faceCrops` timed replacements; `captions` (nonoverlapping startFrame/endFrame/text/ink, optional motion/size/y); `effects` (timed gloom/hearts/sparkles/comment); `audio` (timed local asset and volume), `sourceVolume`. Lower source video is muted. Explicit normalized crops preserve aspect ratio. Pop/shake timings, font substitutions, particles and stroke sizes are approximations and require rendered comparison, not exact measured motion. No automatic speaker/face inference or SFX assignment yet. No automatic publishing or default template changes.
 
-Record each observed event with exact start/end, source-frame coordinates and output-frame coordinates where measurable. Keep unknowns null rather than setting defaults and labeling them measured. Distinguish measured, visually estimated and inferred values. Match at least two reference examples before treating a feature as a shared style rule.
+Example: `cd apps/remotion && npx remotion render ReferenceEdit ../../rendered/reference-preview.mp4 --props=reference-props.json`.
 
-| Track | Record from reference | Existing implementation / gap |
-| --- | --- | --- |
-| Cut | Hard/soft transition, pause removal, source-to-output mapping, context retained | CLI cuts selected spans; reference timing not measured |
-| Caption | Phrase boundary, first/last visible frame, speaker, text color, font, size, inner/outer outline, shadow, line break, anchor, emphasis | SubtitleEntry currently only startFrame/endFrame/text; per-event treatment not implemented |
-| Motion | Zoom and pan start/end, crop, focal subject, easing, hold, return; overlays and wipe placement | CleanShort and Telop use fixed containment; Telop has a four-frame subtitle pop |
-| Sound | Source dialogue gain, effects onset/duration, music level and ducking, silence | No reference-driven audio decision track in current composition schema |
-| Layout | Bounding boxes of picture, captions, title, reaction and inset; safe zones | Existing layout is fixed; actual reference geometry unknown |
-
-## Acceptance
-
-- Recreate each observed editing *method* with authorized original footage and original/licensed audio/assets; do not duplicate third-party video, watermark or branding.
-- Build a review-only composition and independently compare its timing, typography, geometry, motion and audio against the observations. Do not activate it in the production selection rotation until the reference analysis and review are complete.
-- Do not describe the current Telop design, sample frames, or generic editing defaults as ClipAI measurements.
-- Current status: source identity confirmed; actual audiovisual inspection, editing decision extraction, rendering comparison and style approval are all incomplete.
+Previous metadata-only research is superseded by this observation. Need authorized original source footage for comparative reconstruction, rendered preview and actual playback review before marking style approved. Do not use the already edited reference as the unedited input.
