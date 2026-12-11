@@ -2,7 +2,7 @@
 // Values describe overlay geometry, not embedded media or proprietary assets.
 export type BloomProfile="purpleA"|"purpleB"|"yellow";
 export const BLOOM_SAMPLES={
- purpleA:[.99,.99,.99,.99,.99,.992,.992,.992,.992,.937,.843,.722,.599,.471,.348,.227,.098,0],
+ purpleA:[.943,.953,.969,.980,.988,.992,.992,.992,.992,.937,.843,.722,.599,.471,.348,.227,.098,0],
  purpleB:[.969,.972,.973,.976,.98,.988,.988,.992,.976,.898,.776,.659,.533,.412,.291,.169,.082,0],
  yellow:[.989,.99,.989,.989,.989,.99,.989,.988,.988,.973,.87,.762,.652,.537,.409,.298,.172,.035,.011,.004,0]
 } as const;
@@ -13,9 +13,10 @@ export const bloomAlpha=(frame:number,profile:BloomProfile="purpleA")=>{
  const values=BLOOM_SAMPLES[profile];return values[Math.max(0,Math.min(values.length-1,Math.floor(frame)))];
 };
 export const bloomBlur=(frame:number)=>BLOOM_SIGMA[Math.max(0,Math.min(BLOOM_SIGMA.length-1,Math.floor(frame)))];
+export const BLOOM_GAIN=[1.249,1.216,1.186,1.169,1.141,1.128,1.087,1.072,1.075] as const;
 export const bloomState=(frame:number,profile:BloomProfile="purpleA")=>{
  const n=Math.max(0,Math.floor(frame));
- return {white:bloomAlpha(n,profile),sigma:bloomBlur(n),prelude:n<9,inkOpacity:n<9?0:1};
+ return {white:bloomAlpha(n,profile),sigma:bloomBlur(n),gain:n<9?BLOOM_GAIN[n]:1,prelude:n<9,inkOpacity:n<9?0:1};
 };
 // Actual held sample changes, f2564..2593 (one shot, no invented modulo wrap).
 export const HEART_TICKS=[0,2,4,7,9,12,14,17,19,22,24,27,29] as const;

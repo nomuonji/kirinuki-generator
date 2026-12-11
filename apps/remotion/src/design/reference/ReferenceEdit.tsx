@@ -26,22 +26,27 @@ const CropView:React.FC<{src:string;aspect:number;rect:Rect;dest:Rect;muted:bool
  const g=cropGeometry(aspect,rect,dest);
  return <div style={box(dest)}><OffthreadVideo src={src} muted={muted} volume={volume} style={{position:"absolute",left:g.left,top:g.top,width:g.w,height:g.h,maxWidth:"none",objectFit:"fill"}}/></div>;
 };
-const CaptionInk:React.FC<{text:string;ink:Ink;size:number;bloom?:ReturnType<typeof bloomState>}>=({text,ink,size,bloom})=>{
+const CaptionInk:React.FC<{text:string;ink:Ink;size:number;bloom?:ReturnType<typeof bloomState>;layer:number}>=({text,ink,size,bloom,layer})=>{
  const c=INKS[ink];const ratio=size/c.size;
  const common:React.CSSProperties={fontSize:size,fontWeight:c.font==="rounded"?900:400,fontFamily:fonts[c.font],whiteSpace:"pre",lineHeight:1.12,textAlign:"center",letterSpacing:-1};
- return <div style={common}>
-  {text.split("\n").map((line,i)=><div key={i} style={{position:"relative",display:"block"}}>
-   <div style={{position:"relative",opacity:bloom?.inkOpacity??1}}>
+ const lines=text.split("\n");
+ const filterId="reference-bloom-"+layer;
+ return <div style={{...common,position:"relative"}}>
+  <div style={{opacity:bloom?.inkOpacity??1}}>
+  {lines.map((line,i)=><div key={i} style={{position:"relative",display:"block"}}>
    <div aria-hidden style={{position:"absolute",inset:0,color:c.outer,WebkitTextStroke:(c.outerWidth*ratio)+"px "+c.outer,textShadow:c.shadow}}>{line}</div>
    <div aria-hidden style={{position:"absolute",inset:0,color:c.inner,WebkitTextStroke:(c.innerWidth*ratio)+"px "+c.inner}}>{line}</div>
    <div style={{position:"relative",color:ink==="purple"?"transparent":c.fill,...(ink==="purple"?{backgroundImage:PURPLE_GRADIENT,WebkitBackgroundClip:"text",backgroundClip:"text"}:{})}}>{line}</div>
-   </div>
-   {bloom&&bloom.white>0&&<React.Fragment>
-    {/* A broad white silhouette first, then a separate core crossfade. */}
-    <div aria-hidden style={{position:"absolute",inset:0,color:"#fff",WebkitTextStroke:(26*ratio)+"px #fff",textShadow:"0 0 16px #fff,0 0 28px #fff",filter:"blur("+bloom.sigma+"px)",opacity:bloom.white}}>{line}</div>
-    {!bloom.prelude&&<div aria-hidden style={{position:"absolute",inset:0,color:"#fff",WebkitTextStroke:(8*ratio)+"px #fff",opacity:bloom.white}}>{line}</div>}
-   </React.Fragment>}
   </div>)}
+  </div>
+  {bloom&&bloom.white>0&&<React.Fragment>
+    <svg width="0" height="0" style={{position:"absolute"}}><defs><filter id={filterId} x="-60%" y="-120%" width="220%" height="340%" colorInterpolationFilters="sRGB"><feGaussianBlur stdDeviation={bloom.sigma}/><feComponentTransfer><feFuncA type="linear" slope={bloom.gain}/></feComponentTransfer></filter></defs></svg>
+    {/* Compositing the halo and solid core as one group avoids squaring the measured white alpha. */}
+    <div aria-hidden style={{position:"absolute",inset:0,opacity:bloom.prelude?1:bloom.white,color:"#fff"}}>
+      <div style={{position:"absolute",inset:0,WebkitTextStroke:(26*ratio)+"px #fff",filter:"url(#"+filterId+")"}}>{lines.map((line,i)=><div key={i}>{line}</div>)}</div>
+      {!bloom.prelude&&<div style={{position:"absolute",inset:0,WebkitTextStroke:(8*ratio)+"px #fff"}}>{lines.map((line,i)=><div key={i}>{line}</div>)}</div>}
+    </div>
+   </React.Fragment>}
  </div>;
 };
 const Header:React.FC<{p:Props}>=({p})=>{
@@ -67,7 +72,7 @@ export const ReferenceEdit:React.FC<Props>=(p)=>{
  const profile:BloomProfile=c.bloomProfile??(c.ink==="yellow"||c.ink==="gold"?"yellow":"purpleA");
  const bloom=captionMotion(c.ink,c.motion)==="bloom"?bloomState(f-c.startFrame,profile):undefined;
  const size=captionSize(c.text,c.size??INKS[c.ink].size);
- return <div key={zIndex} style={{position:"absolute",left:20,width:680,top:c.y??g.captionY,transform:"translateY(-50%)",transformOrigin:"center",zIndex}}><CaptionInk text={c.text} ink={c.ink} size={size} bloom={bloom}/></div>;
+ return <div key={zIndex} style={{position:"absolute",left:20,width:680,top:c.y??g.captionY,transform:"translateY(-50%)",transformOrigin:"center",zIndex}}><CaptionInk text={c.text} ink={c.ink} size={size} bloom={bloom} layer={zIndex}/></div>;
  };
  return <AbsoluteFill style={{background:g.background,overflow:"hidden"}}><div style={{position:"absolute",width:720,height:1280,transform:"scale(1.5)",transformOrigin:"top left",overflow:"hidden"}}>
  <CropView src={src} aspect={p.sourceAspect} rect={active(p.gameCrops,f)?.rect??p.gameCrop} dest={g.game} muted={false} volume={p.sourceVolume}/>

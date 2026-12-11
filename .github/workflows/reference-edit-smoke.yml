@@ -42,6 +42,9 @@ jobs:
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/normal.png --frame=15 --props=reference-dense.json
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/emphasis.png --frame=48 --props=reference-dense.json
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/bloom.png --frame=30 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/recover-9.png --frame=39 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/recover-14.png --frame=44 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/recover-16.png --frame=46 --props=reference-dense.json
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/hearts-0.png --frame=0 --props=reference-dense.json
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/hearts-2.png --frame=2 --props=reference-dense.json
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/comment.png --frame=95 --props=reference-dense.json
@@ -83,7 +86,24 @@ jobs:
           a=heart_center(raw('hearts-0'),0,220,0,250)
           b=heart_center(raw('hearts-2'),0,220,0,170)
           assert a-b>45,(a,b)
-          assert raw('bloom') != raw('emphasis')
+          # Verify the *rendered* interior color recovery, not merely the TS lookup table.
+          import statistics
+          settled=raw('emphasis')
+          candidates=[]
+          for y in range(1090,1350):
+              for x in range(30,1050):
+                  i=(y*1080+x)*3
+                  r,g,b=settled[i:i+3]
+                  if 100<r<230 and g<25 and b>155:
+                      if all(settled[j+1]<30 and settled[j+2]>145 for j in (i-6,i+6,i-6480,i+6480)):
+                          candidates.append(i)
+          assert len(candidates)>300,len(candidates)
+          for name,expected in [('recover-9',.937),('recover-14',.348),('recover-16',.098)]:
+              sample=raw(name)
+              observed=statistics.median((sample[i+1]-settled[i+1])/(255-settled[i+1]) for i in candidates)
+              print(name,'white fraction',observed,'target',expected)
+              assert abs(observed-expected)<.08,(name,observed,expected)
+          assert raw('bloom') != settled
           assert raw('yellow-bloom') != raw('yellow-settled')
           com=raw('comment')
           assert min(com[(330*1080+800)*3:(330*1080+800)*3+3])>230
