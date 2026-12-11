@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {GEOMETRY,HEADER,captionSize,active,cropGeometry,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
+import {GEOMETRY,HEADER,captionSize,bloomAlpha,bloomBlur,captionMotion,heartMotion,sparkleMotion,active,cropGeometry,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
 const full={x:0,y:0,w:1,h:1};
 assert.deepEqual(cropGeometry(16/9,full,{x:0,y:243,w:720,h:405}),{w:720,h:405,left:0,top:0});
 for(const profile of ["dense"] as const){
@@ -23,3 +23,5 @@ assert.equal(safeAsset("media/素材.mp4"),"media/素材.mp4");
 console.log("Reference geometry and timeline regression tests passed");
 
 assert.deepEqual(Object.keys(GEOMETRY),["dense"]);assert.equal(GEOMETRY.dense.game.y,243);assert.equal(GEOMETRY.dense.face.y,818);assert.equal(HEADER.rowHeight,90);assert.equal(captionSize("お願いぺこらも\n気をつけるから",60),60);assert.ok(captionSize("あ".repeat(20),60)<40);
+
+assert.equal(captionMotion("normal"),"hold");assert.equal(captionMotion("red"),"hold");assert.equal(captionMotion("purple"),"bloom");assert.equal(captionMotion("purple","hold"),"hold");assert.ok(bloomAlpha(0)>.9);assert.equal(bloomAlpha(9),0);assert.equal(bloomBlur(9),0);assert.ok(bloomAlpha(4)>bloomAlpha(6));assert.deepEqual(heartMotion(2),heartMotion(3));assert.ok(Math.abs(heartMotion(2)[4].y-heartMotion(0)[4].y+61.1)<.001);assert.ok(heartMotion(8).every(h=>h.y>=-75&&h.y<1355));assert.notDeepEqual(sparkleMotion(0),sparkleMotion(8));
