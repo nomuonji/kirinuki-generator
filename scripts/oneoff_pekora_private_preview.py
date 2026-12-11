@@ -29,10 +29,11 @@ def main():
     props=prepare(dict(videoFileName="pack-private-sample/source.mp4",durationInFrames=825,topRichText="女子の好きなタイプは？",bottomRichText="**王子様**みたいな人",subtitleTimeline=rows,reactionTimeline=[]),media,decisions)
     path=Path("apps/remotion/pack-private-sample.json");path.write_text(json.dumps(props,ensure_ascii=False))
     out=Path("private-preview.mp4").resolve()
-    subprocess.run(["npx","--no-install","remotion","render","src/index.tsx","ReferenceEdit",str(out),"--props=pack-private-sample.json","--codec=h264","--scale=0.667","--concurrency=2"],cwd="apps/remotion",check=True)
+    subprocess.run(["npx","--no-install","remotion","render","src/index.tsx","ReferenceEdit",str(out),"--props=pack-private-sample.json","--codec=h264","--scale=0.5","--concurrency=1","--log=verbose"],cwd="apps/remotion",check=True)
     meta=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(out)],text=True))
     streams=meta["streams"]
-    v=next(s for s in streams if s["codec_type"]=="video");assert int(v["height"])>int(v["width"]) and sum(s["codec_type"]=="audio" for s in streams)==1
+    v=next(s for s in streams if s["codec_type"]=="video");assert (int(v["width"]),int(v["height"]))==(540,960) and sum(s["codec_type"]=="audio" for s in streams)==1
+    assert abs(float(meta["format"]["duration"])-27.5)<0.15
     subprocess.run(["ffmpeg","-v","error","-i",str(out),"-f","null","-"],check=True)
     name="pekora-pack-v1-kyousuki-private-test-20261211.mp4"
     existing=drive.files().list(q=f"trashed=false and '{folder}' in parents and name='{name}'",fields="files(id),nextPageToken",pageSize=10).execute()
