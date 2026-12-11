@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {GEOMETRY,HEADER,captionSize,bloomAlpha,bloomBlur,captionMotion,heartMotion,sparkleMotion,active,cropGeometry,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
+import {bloomAlpha,bloomBlur,bloomState,heartMotion,sparkleMotion,HEART_TICKS,HEART_TRACKS,STAR_TRACKS} from "../src/design/reference/motion-data.ts";
+import {GEOMETRY,HEADER,captionSize,captionMotion,COMMENT_BOX,active,cropGeometry,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
 const full={x:0,y:0,w:1,h:1};
 assert.deepEqual(cropGeometry(16/9,full,{x:0,y:243,w:720,h:405}),{w:720,h:405,left:0,top:0});
 for(const profile of ["dense"] as const){
@@ -24,4 +25,8 @@ console.log("Reference geometry and timeline regression tests passed");
 
 assert.deepEqual(Object.keys(GEOMETRY),["dense"]);assert.equal(GEOMETRY.dense.game.y,243);assert.equal(GEOMETRY.dense.face.y,818);assert.equal(HEADER.rowHeight,90);assert.equal(captionSize("お願いぺこらも\n気をつけるから",60),60);assert.ok(captionSize("あ".repeat(20),60)<40);
 
-assert.equal(captionMotion("normal"),"hold");assert.equal(captionMotion("red"),"hold");assert.equal(captionMotion("purple"),"bloom");assert.equal(captionMotion("purple","hold"),"hold");assert.ok(bloomAlpha(0)>.9);assert.equal(bloomAlpha(9),0);assert.equal(bloomBlur(9),0);assert.ok(bloomAlpha(4)>bloomAlpha(6));assert.deepEqual(heartMotion(2),heartMotion(3));assert.ok(Math.abs(heartMotion(2)[4].y-heartMotion(0)[4].y+61.1)<.001);assert.ok(heartMotion(8).every(h=>h.y>=-75&&h.y<1355));assert.notDeepEqual(sparkleMotion(0),sparkleMotion(8));
+assert.equal(captionMotion("normal"),"hold");assert.equal(captionMotion("red"),"hold");assert.equal(captionMotion("purple"),"bloom");
+assert.equal(bloomState(8).inkOpacity,0);assert.equal(bloomState(9).inkOpacity,1);assert.equal(bloomAlpha(9),.937);assert.equal(bloomAlpha(14),.348);assert.equal(bloomAlpha(17),0);assert.equal(bloomAlpha(17,"yellow"),.035);assert.equal(bloomBlur(0),34);
+assert.deepEqual(HEART_TICKS,[0,2,4,7,9,12,14,17,19,22,24,27,29]);assert.ok(HEART_TRACKS.every(h=>h.points.length===HEART_TICKS.length));
+assert.deepEqual(heartMotion(4),heartMotion(6));assert.notDeepEqual(heartMotion(6),heartMotion(7));assert.equal(heartMotion(2).find(h=>h.id==="e")?.y,640.1);assert.equal(heartMotion(19).find(h=>h.id==="k")?.y,1065.9);assert.equal(heartMotion(30).length,0);
+assert.ok(STAR_TRACKS.every(s=>s[2].length===24));assert.equal(sparkleMotion(0).find(s=>s.id===0)?.w,80);assert.equal(sparkleMotion(13).find(s=>s.id===2)?.w,44);assert.equal(sparkleMotion(24).length,0);assert.equal(COMMENT_BOX.y,198);
