@@ -1,0 +1,60 @@
+name: Pekora primary integration
+on:
+  pull_request:
+    paths:
+      - 'packages/pekora_edit_pack.py'
+      - 'apps/cli/render_clips.py'
+      - 'run_all.py'
+      - 'apps/remotion/src/design/reference/**'
+      - 'tests/test_pekora_edit_pack.py'
+      - '.github/workflows/pekora-primary-check.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m unittest discover -s tests -p test_pekora_edit_pack.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: pip install 'opencv-python-headless>=4.10,<5'
+      - run: npm ci
+      - name: Prepare full source and actual pack props
+        run: |
+          mkdir -p apps/remotion/public/pack-check
+          ffmpeg -v error -f lavfi -i 'testsrc2=size=640x360:rate=30' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac apps/remotion/public/pack-check/source.mp4
+          python - <<'PY'
+          from packages.pekora_edit_pack import prepare
+          import json
+          from pathlib import Path
+          props=dict(videoFileName='pack-check/source.mp4',durationInFrames=120,topRichText='会話の**転機**',bottomRichText='気持ちを伝える',subtitleTimeline=[dict(startFrame=0,endFrame=60,text='本当に好き'),dict(startFrame=60,endFrame=120,text='ありがとう')],reactionTimeline=[dict(startFrame=75,durationInFrames=30,text='会話が変わる',emotion='editorial')])
+          result=prepare(props,'apps/remotion/public/pack-check/source.mp4',[dict(index=0,quote='本当に好き',ink='purple',bloom=True,effect='hearts')])
+          result['translationNotice']=True
+          assert not result['faceCrops']
+          Path('apps/remotion/pack-check.json').write_text(json.dumps(result,ensure_ascii=False))
+          PY
+      - name: Render the same composition used by production
+        working-directory: apps/remotion
+        run: |
+          mkdir -p pack-review
+          npx --no-install remotion render src/index.tsx ReferenceEdit pack-review/motion.mp4 --props=pack-check.json --codec=h264 --scale=0.5 --concurrency=2
+          ffmpeg -v error -ss 2.8 -i pack-review/motion.mp4 -frames:v 1 pack-review/comment.png
+          ffprobe -v error -show_streams -of json pack-review/motion.mp4 > pack-review/probe.json
+          python - <<'PY'
+          import json
+          d=json.load(open('pack-review/probe.json'))
+          assert any(s.get('width')==540 and s.get('height')==960 for s in d['streams'])
+          assert sum(s['codec_type']=='audio' for s in d['streams'])==1
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pekora-primary-preview
+          path: apps/remotion/pack-review
+          retention-days: 3

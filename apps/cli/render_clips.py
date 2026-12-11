@@ -6,6 +6,7 @@ import re
 import ffmpeg
 
 from packages.design_rotation import forced_design, history_from_env, pick_designs
+from packages import pekora_edit_pack
 
 
 FRAME_RATE = 30
@@ -251,6 +252,7 @@ def main():
         print("Design rotation: " + ", ".join(
             f"{name}={d['template']}/{d['variant']}" for name, d in designs.items()))
 
+    pack_inputs = []
     print("\n--- Generating props files with duration ---")
     for clip_path in clip_files:
         match = re.search(r"clip_(\d{3})", clip_path.name)
@@ -397,8 +399,20 @@ def main():
         with open(props_json_path, 'w', encoding='utf-8') as f:
             json.dump(props_dict, f, ensure_ascii=False, indent=2)
 
+        if pekora_edit_pack.enabled():
+            pack_inputs.append((props_json_path, video_for_props, props_dict))
         print(f"  -> Created: {props_json_path} (Duration: {duration_frames} frames)")
 
+    if pack_inputs:
+        payload = {}
+        for path, media, data in pack_inputs:
+            _, frames = pekora_edit_pack.inspect_video(media)
+            payload[path.name] = pekora_edit_pack.normalize_captions(data["subtitleTimeline"], min(frames, data["durationInFrames"]))
+        decisions = pekora_edit_pack.make_plan(payload)
+        for path, media, data in pack_inputs:
+            updated = pekora_edit_pack.prepare(data, media, decisions.get(path.name, []))
+            path.write_text(json.dumps(updated, ensure_ascii=False, indent=2), encoding="utf-8")
+            print("Pekora edit pack:",path.name,updated["editPackAudit"])
     print("\n--- Preparation complete. ---")
     print("Next, run the rendering script: cd apps/remotion && .\render_all.ps1")
 
