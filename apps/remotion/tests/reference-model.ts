@@ -17,7 +17,7 @@ validateTrack(track,20,"test");
 assert.throws(()=>validateTrack([{startFrame:0,endFrame:10},{startFrame:9,endFrame:11}],20,"test"));
 assert.throws(()=>validateTrack([{startFrame:0,endFrame:21}],20,"test"));
 assert.equal(validRect({x:.9,y:0,w:.2,h:1}),false);
-assert.throws(()=>cropGeometry(0,full,GEOMETRY.airy.game));
+assert.throws(()=>cropGeometry(0,full,GEOMETRY.dense.game),/Invalid source crop/);
 for(const path of ["../private.mp4","/etc/secret","https://example.com/video.mp4","media//file.mp4"])assert.throws(()=>safeAsset(path));
 assert.equal(safeAsset("media/素材.mp4"),"media/素材.mp4");
 console.log("Reference geometry and timeline regression tests passed");

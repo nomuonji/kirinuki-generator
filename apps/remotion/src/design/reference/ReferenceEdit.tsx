@@ -2,7 +2,7 @@ import React from "react";
 import {AbsoluteFill,Audio,OffthreadVideo,Sequence,staticFile,useCurrentFrame} from "remotion";
 import {z} from "zod";
 import {FONT,useFontsReady} from "../shared";
-import {GEOMETRY,INKS,HEADER,captionSize,active,cropGeometry,validateTrack,validRect,safeAsset} from "./model";
+import {GEOMETRY,INKS,HEADER,PURPLE_GRADIENT,headerSize,captionSize,active,cropGeometry,validateTrack,validRect,safeAsset} from "./model";
 import type {Rect,Ink} from "./model";
 const rect=z.object({x:z.number(),y:z.number(),w:z.number(),h:z.number()});
 const track={startFrame:z.number().int().nonnegative(),endFrame:z.number().int().positive()};
@@ -25,19 +25,21 @@ const CropView:React.FC<{src:string;aspect:number;rect:Rect;dest:Rect;muted:bool
 };
 const CaptionInk:React.FC<{text:string;ink:Ink;size:number}>=({text,ink,size})=>{
  const c=INKS[ink];const ratio=size/c.size;
- const common:React.CSSProperties={fontSize:size,fontWeight:c.font==="rounded"?900:400,fontFamily:fonts[c.font],whiteSpace:"pre-wrap",lineHeight:1.06,textAlign:"center",letterSpacing:-1};
- return <div style={{position:"relative",...common}}>
-  <div style={{position:"absolute",inset:0,color:c.outer,WebkitTextStroke:(c.outerWidth*ratio)+"px "+c.outer,textShadow:c.shadow}}>{text}</div>
-  <div style={{position:"absolute",inset:0,color:c.inner,WebkitTextStroke:(c.innerWidth*ratio)+"px "+c.inner}}>{text}</div>
-  <div style={{position:"relative",color:c.fill}}>{text}</div>
+ const common:React.CSSProperties={fontSize:size,fontWeight:c.font==="rounded"?900:400,fontFamily:fonts[c.font],whiteSpace:"pre",lineHeight:1.12,textAlign:"center",letterSpacing:-1};
+ return <div style={common}>
+  {text.split("\n").map((line,i)=><div key={i} style={{position:"relative",display:"block"}}>
+   <div aria-hidden style={{position:"absolute",inset:0,color:c.outer,WebkitTextStroke:(c.outerWidth*ratio)+"px "+c.outer,textShadow:c.shadow}}>{line}</div>
+   <div aria-hidden style={{position:"absolute",inset:0,color:c.inner,WebkitTextStroke:(c.innerWidth*ratio)+"px "+c.inner}}>{line}</div>
+   <div style={{position:"relative",color:ink==="purple"?"transparent":c.fill,...(ink==="purple"?{backgroundImage:PURPLE_GRADIENT,WebkitBackgroundClip:"text",backgroundClip:"text"}:{})}}>{line}</div>
+  </div>)}
  </div>;
 };
 const Header:React.FC<{p:Props}>=({p})=>{
  return <div style={{...box(GEOMETRY.dense.title),background:"#000"}}>
  {p.title.map((row,i)=>{
  const text=row.map(v=>v.text).join("");
- const size=Math.min(HEADER.baseSize,captionSize(text,HEADER.baseSize));
- return <div key={i} style={{position:"absolute",top:HEADER.top+i*HEADER.rowHeight,left:0,width:720,height:HEADER.rowHeight,display:"flex",justifyContent:"center",alignItems:"center",whiteSpace:"pre",fontFamily:FONT.dela,fontWeight:400,fontSize:size,lineHeight:1.04,letterSpacing:-1.5}}>
+ const size=headerSize(text);
+ return <div key={i} style={{position:"absolute",top:HEADER.top+i*HEADER.rowHeight,left:i===0?18:0,width:720,height:HEADER.rowHeight,display:"flex",justifyContent:"center",alignItems:"center",whiteSpace:"pre",fontFamily:FONT.dela,fontWeight:400,fontSize:size,lineHeight:1.04,letterSpacing:-1.5}}>
  <div>{row.map((v,j)=><span key={j} style={{color:HEADER.colors[v.color]}}>{v.text}</span>)}</div>
  </div>;
  })}

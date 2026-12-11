@@ -6,7 +6,7 @@ export const GEOMETRY = {
 } satisfies Record<Profile,{background:string;title:Rect;game:Rect;face:Rect;captionY:number}>;
 
 export const INKS = {
-  normal: {fill:"#fff",inner:"#0069cf",outer:"#fff",shadow:"none",font:"rounded",size:60,innerWidth:10,outerWidth:14},
+  normal: {fill:"#fff",inner:"#0558df",outer:"#fff",shadow:"none",font:"rounded",size:60,innerWidth:10,outerWidth:14},
   cyan: {fill:"#39d9de",inner:"#fff",outer:"#236b76",shadow:"none",font:"rounded",size:44,innerWidth:5,outerWidth:8},
   blue: {fill:"#a9bfff",inner:"#fff",outer:"#30365d",shadow:"none",font:"rounded",size:40,innerWidth:5,outerWidth:8},
   red: {fill:"#ff0808",inner:"#050505",outer:"#fff",shadow:"none",font:"display",size:78,innerWidth:12,outerWidth:16},
@@ -38,8 +38,11 @@ export function validateTrack(items:{startFrame:number;endFrame:number}[],durati
 export const safeAsset=(path:string)=>{if(!/^[\p{L}\p{N}_. /-]+$/u.test(path)||path.startsWith("/")||path.split("/").some(x=>x===".."||x==="."||!x))throw Error("Use a local public asset path");return path;};
 
 // Independently centered fixed header rows, 720x1280 reference coordinates.
-export const HEADER = {top:26,rowHeight:90,maxWidth:640,baseSize:78,colors:{yellow:"#ffeb00",white:"#ffffff",red:"#ff0000"}} as const;
+export const HEADER = {top:26,rowHeight:90,maxWidth:640,baseSize:78,colors:{yellow:"#fde100",white:"#ffffff",red:"#ff0000"}} as const;
 export function captionSize(text:string,max:number) {
  const units=Math.max(1,...text.split("\n").map(line=>[...line].reduce((n,c)=>n+(/\s/.test(c)?.35:/[\x00-\x7f]/.test(c)?.6:1),0)));
  return Math.min(max,Math.floor(650/units));
 }
+
+export const PURPLE_GRADIENT="linear-gradient(180deg,#7800ef 12%,#d600c8 90%)";
+export const headerSize=(text:string)=>Math.min(HEADER.baseSize,captionSize(text,HEADER.baseSize));
