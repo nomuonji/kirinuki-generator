@@ -1,0 +1,67 @@
+name: Reference editing smoke
+on:
+  pull_request:
+    paths:
+      - 'apps/remotion/src/design/reference/**'
+      - 'apps/remotion/src/Root.tsx'
+      - 'apps/remotion/tests/reference-model.ts'
+      - '.github/workflows/reference-edit-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Install FFmpeg for synthetic reference
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - name: Geometry regression
+        run: node --experimental-strip-types apps/remotion/tests/reference-model.ts
+      - name: Create original synthetic source and fixtures
+        run: |
+          mkdir -p apps/remotion/public/reference-smoke
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=640x360:rate=30' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 2 -c:v libx264 -pix_fmt yuv420p -c:a aac apps/remotion/public/reference-smoke/source.mp4
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = dict(videoFileName='reference-smoke/source.mp4',sourceAspect=16/9,durationInFrames=60,title=[[dict(text='編集テスト',color='yellow')],[dict(text='表情拡大',color='red')]],gameCrop=dict(x=0,y=0,w=1,h=1),faceCrop=dict(x=.5,y=.5,w=.5,h=.5),gameCrops=[],faceCrops=[],captions=[dict(startFrame=0,endFrame=30,text='通常字幕',ink='normal'),dict(startFrame=30,endFrame=60,text='強調字幕',ink='purple',motion='pop')],effects=[dict(startFrame=30,endFrame=60,kind='gloom')],audio=[],sourceVolume=1)
+          for name in ('dense',):
+              p['profile']=name
+              Path(f'apps/remotion/reference-{name}.json').write_text(json.dumps(p,ensure_ascii=False))
+          PY
+      - name: Render dense profile at both caption styles
+        working-directory: apps/remotion
+        run: |
+          mkdir -p reference-review
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/normal.png --frame=15 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/emphasis.png --frame=34 --props=reference-dense.json
+          python - <<'PY'
+          import subprocess
+          for profile in ('normal','emphasis'):
+              image=f'reference-review/{profile}.png'
+              dims=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',image],text=True).strip()
+              assert dims=='1080,1920',dims
+              pixels=subprocess.check_output(['ffmpeg','-v','error','-i',image,'-f','rawvideo','-pix_fmt','rgb24','-'])
+              def px(x,y):
+                  start=(y*1080+x)*3
+                  return pixels[start:start+3]
+              assert max(px(3,3))<10
+              assert max(px(500,600))-min(px(500,600))>20 or max(px(700,600))-min(px(700,600))>20
+              assert len(set(pixels[(1500*1080)*3:(1501*1080)*3]))>20
+              # Count actual ink colors around the subtitle boundary; a missing subtitle fails.
+              region = pixels[(1090*1080)*3:(1350*1080)*3]
+              rgb = zip(region[0::3],region[1::3],region[2::3])
+              count = sum(1 for r,g,b in rgb if (r<60 and 50<g<125 and b>170) if profile=='normal') if profile=='normal' else sum(1 for r,g,b in rgb if r>100 and g<65 and b>150)
+              assert count>200, (profile,count)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-reference-review
+          path: apps/remotion/reference-review
+          retention-days: 3
