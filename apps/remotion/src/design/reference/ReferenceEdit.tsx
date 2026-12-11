@@ -4,7 +4,7 @@ import {z} from "zod";
 import {FONT,useFontsReady} from "../shared";
 import {GEOMETRY,INKS,HEADER,PURPLE_GRADIENT,headerSize,captionSize,captionMotion,COMMENT_BOX,active,cropGeometry,validateTrack,validRect,safeAsset} from "./model";
 import type {Rect,Ink} from "./model";
-import {bloomState,heartMotion,sparkleMotion} from "./motion-data";
+import {bloomState,heartMotion,sparkleMotion,GLOOM_BASE,GLOOM_LINES,GLOOM_LINE_ENVELOPE} from "./motion-data";
 import type {BloomProfile} from "./motion-data";
 const rect=z.object({x:z.number(),y:z.number(),w:z.number(),h:z.number()});
 const track={startFrame:z.number().int().nonnegative(),endFrame:z.number().int().positive()};
@@ -50,7 +50,7 @@ const CaptionInk:React.FC<{text:string;ink:Ink;size:number;bloom?:ReturnType<typ
  </div>;
 };
 const Header:React.FC<{p:Props}>=({p})=>{
- return <div style={{...box(GEOMETRY.dense.title),background:"#000"}}>
+ return <div style={{...box(GEOMETRY.dense.title)}}>
  {p.title.map((row,i)=>{
  const text=row.map(v=>v.text).join("");
  const size=headerSize(text);
@@ -60,6 +60,16 @@ const Header:React.FC<{p:Props}>=({p})=>{
  })}
  </div>;
 };
+const Gloom:React.FC=()=>(
+ <svg viewBox="0 0 720 818" style={{position:"absolute",left:0,top:0,width:720,height:818,pointerEvents:"none"}}>
+ <defs>
+  <linearGradient id="reference-gloom-base" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="818">{GLOOM_BASE.map(([y,alpha])=><stop key={y} offset={y/818} stopColor="#00002e" stopOpacity={alpha}/>)}</linearGradient>
+  <linearGradient id="reference-gloom-lines" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="818">{GLOOM_LINE_ENVELOPE.map(([y,alpha])=><stop key={y} offset={y/818} stopColor="#000010" stopOpacity={alpha}/>)}</linearGradient>
+ </defs>
+ <rect width="720" height="818" fill="url(#reference-gloom-base)"/>
+ {GLOOM_LINES.map(([x,w,end,alpha])=><rect key={x} x={x} y="0" width={w} height={end} fill="url(#reference-gloom-lines)" opacity={alpha}/>)}
+ </svg>
+);
 export const ReferenceEdit:React.FC<Props>=(p)=>{
  const f=useCurrentFrame();const g=GEOMETRY[p.profile];
  useFontsReady(["900 60px 'M PLUS Rounded 1c'","400 76px 'Dela Gothic One'","400 50px 'Yusei Magic'"],p.title.flat().map(t=>t.text).join("")+[...p.captions,...(p.overlayCaptions??[])].map(t=>t.text).join("")+p.effects.map(e=>e.text??"").join(""));
@@ -77,9 +87,10 @@ export const ReferenceEdit:React.FC<Props>=(p)=>{
  return <AbsoluteFill style={{background:g.background,overflow:"hidden"}}><div style={{position:"absolute",width:720,height:1280,transform:"scale(1.5)",transformOrigin:"top left",overflow:"hidden"}}>
  <CropView src={src} aspect={p.sourceAspect} rect={active(p.gameCrops,f)?.rect??p.gameCrop} dest={g.game} muted={false} volume={p.sourceVolume}/>
  <CropView src={src} aspect={p.sourceAspect} rect={active(p.faceCrops,f)?.rect??p.faceCrop} dest={g.face} muted volume={0}/>
+ {eff.some(e=>e.kind==="gloom")&&<Gloom/>}
  <Header p={p}/>
  {eff.map((e,i)=>{const n=f-e.startFrame;
-  if(e.kind==="gloom")return <div key={i} style={{...box(g.game),background:"linear-gradient(0deg,rgba(11,6,30,.06),rgba(11,6,30,.37)),repeating-linear-gradient(90deg,rgba(9,4,26,.68) 0px,rgba(9,4,26,.68) 3px,rgba(29,16,54,.29) 5px,transparent 7px,rgba(10,5,29,.53) 10px,transparent 12px)",pointerEvents:"none"}}/>;
+  if(e.kind==="gloom")return null;
   if(e.kind==="comment")return <div key={i} style={{...box(COMMENT_BOX),boxSizing:"border-box",background:"#fff",border:"4px solid #000",boxShadow:"5px 6px 0 #000",display:"flex",alignItems:"center",gap:15,padding:"8px 11px",zIndex:5}}>
     <svg viewBox="0 0 80 80" width="80" height="80" style={{flexShrink:0}}><circle cx="40" cy="40" r="38" fill="#5c83ca" stroke="#181818" strokeWidth="2"/><circle cx="40" cy="32" r="16" fill="#fff"/><path d="M11 63 Q14 47 40 48 Q66 47 69 63 A38 38 0 0 1 11 63Z" fill="#fff"/></svg>
     <div style={{flex:1,fontFamily:rounded,fontWeight:900,fontSize:Math.min(45,captionSize(e.text??"",45)*.76),lineHeight:1.06,whiteSpace:"pre-wrap",color:"#000",WebkitTextStroke:"2px #fff",paintOrder:"stroke fill",filter:"drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-shadow(0 2px 0 #000) drop-shadow(0 -2px 0 #000)"}}>{e.text??""}</div>
