@@ -1,0 +1,29 @@
+name: One-off private Kyousuki pack preview
+on:
+  push:
+    branches: ['test/pekora-kyousuki-private-sample-20261211']
+    paths: ['scripts/oneoff_pekora_private_preview.py']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt 'opencv-python-headless>=4.10,<5'
+      - run: npm ci
+      - name: Render existing private review input, save only to its private review folder
+        env:
+          GDRIVE_CLIENT_SECRET_JSON: ${{ secrets.GDRIVE_CLIENT_SECRET_JSON }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+        run: python -m scripts.oneoff_pekora_private_preview
