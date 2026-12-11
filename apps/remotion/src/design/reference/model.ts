@@ -47,33 +47,6 @@ export function captionSize(text:string,max:number) {
 export const PURPLE_GRADIENT="linear-gradient(180deg,#7800ef 12%,#d600c8 90%)";
 export const headerSize=(text:string)=>Math.min(HEADER.baseSize,captionSize(text,HEADER.baseSize));
 
-// Reference-specific motion. Ordinary and red utterances cut in at full size.
- // Purple event at f268–277: bright white bloom decays over nine frames.
-export const bloomAlpha=(frame:number)=>[.96,.88,.74,.61,.47,.32,.19,.09,.03,0][Math.max(0,Math.min(9,Math.floor(frame)))];
-export const bloomBlur=(frame:number)=>[12,10,8,6,5,4,3,2,1,0][Math.max(0,Math.min(9,Math.floor(frame)))];
+// Motion constants are kept in the measured data module.
 export const captionMotion=(ink:Ink,motion?:Motion):Motion=>motion??(ink==="purple"?"bloom":"hold");
-// Hearts measured at f2565. Their centers move upward 61px per 2 frames, with a
-// short duplicated-frame cadence. Wrap at 1320px, preserve the stagger and width.
-const HEARTS=[
- {x:72,y:85,w:110,phase:0.3},{x:593,y:23,w:110,phase:1.2},
- {x:648,y:348,w:72,phase:2.8},{x:667,y:464,w:96,phase:.7},
- {x:156,y:702,w:70,phase:2.4},{x:535,y:719,w:112,phase:0},
- {x:564,y:773,w:116,phase:1.5},{x:141,y:946,w:96,phase:3.3},
- {x:542,y:1042,w:56,phase:2.0}
-] as const;
-const wrap=(v:number,period:number)=>((v%period)+period)%period;
-export const heartMotion=(frame:number)=>{
- const tick=Math.floor(Math.max(0,frame)/2)*2;
- return HEARTS.map(h=>({x:h.x+12*(Math.sin(tick*.115+h.phase)-Math.sin(h.phase)),y:wrap(h.y+75-tick*30.55,1430)-75,w:h.w}));
-};
-// Sparkles occupy the whole canvas incl. header and lower pane, and twinkle
-// in place. Positions approximate the observed f2825–2845 overlay.
-const STARS=[
- [48,44,50,0],[75,946,108,2],[143,1050,53,8],[45,1143,66,5],
- [650,1048,83,4],[695,1190,52,10],[530,1180,95,1],[382,1222,45,7],
- [590,940,38,11],[665,630,33,9],[420,794,27,6]
-] as const;
-export const sparkleMotion=(frame:number)=>STARS.map(([x,y,w,phase])=>{
- const t=(frame+phase)%24;const v=Math.max(0,1-Math.abs(t-12)/12);
- return {x,y,w,scale:.23+.77*v,opacity:Math.min(1,v*1.5)};
-});
+export const COMMENT_BOX={x:42,y:198,w:638,h:117} as const;

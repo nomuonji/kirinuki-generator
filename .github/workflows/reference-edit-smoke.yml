@@ -26,11 +26,11 @@ jobs:
       - name: Create original synthetic source and fixtures
         run: |
           mkdir -p apps/remotion/public/reference-smoke
-          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=640x360:rate=30' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 2 -c:v libx264 -pix_fmt yuv420p -c:a aac apps/remotion/public/reference-smoke/source.mp4
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=640x360:rate=30' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac apps/remotion/public/reference-smoke/source.mp4
           python - <<'PY'
           import json
           from pathlib import Path
-          p = dict(videoFileName='reference-smoke/source.mp4',sourceAspect=16/9,durationInFrames=60,title=[[dict(text='編集テスト',color='yellow')],[dict(text='表情拡大',color='red')]],gameCrop=dict(x=0,y=0,w=1,h=1),faceCrop=dict(x=.5,y=.5,w=.5,h=.5),gameCrops=[],faceCrops=[],captions=[dict(startFrame=0,endFrame=30,text='通常字幕',ink='normal'),dict(startFrame=30,endFrame=60,text='強調字幕',ink='purple',motion='bloom')],effects=[dict(startFrame=30,endFrame=60,kind='gloom'),dict(startFrame=4,endFrame=14,kind='hearts'),dict(startFrame=16,endFrame=26,kind='sparkles')],audio=[],sourceVolume=1)
+          p = dict(videoFileName='reference-smoke/source.mp4',sourceAspect=16/9,durationInFrames=120,title=[[dict(text='編集テスト',color='yellow')],[dict(text='表情拡大',color='red')]],gameCrop=dict(x=0,y=0,w=1,h=1),faceCrop=dict(x=.5,y=.5,w=.5,h=.5),gameCrops=[],faceCrops=[],captions=[dict(startFrame=0,endFrame=30,text='通常字幕',ink='normal'),dict(startFrame=30,endFrame=60,text='強調字幕',ink='purple',motion='bloom'),dict(startFrame=60,endFrame=90,text='黄色発光',ink='yellow',motion='bloom'),dict(startFrame=90,endFrame=108,text='通常の発言',ink='normal')],overlayCaptions=[dict(startFrame=106,endFrame=120,text='強い返し',ink='red')],effects=[dict(startFrame=30,endFrame=60,kind='gloom'),dict(startFrame=0,endFrame=30,kind='hearts'),dict(startFrame=54,endFrame=78,kind='sparkles'),dict(startFrame=90,endFrame=105,kind='comment',text='コメント表示のテスト')],audio=[],sourceVolume=1)
           for name in ('dense',):
               p['profile']=name
               Path(f'apps/remotion/reference-{name}.json').write_text(json.dumps(p,ensure_ascii=False))
@@ -40,10 +40,17 @@ jobs:
         run: |
           mkdir -p reference-review
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/normal.png --frame=15 --props=reference-dense.json
-          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/emphasis.png --frame=42 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/emphasis.png --frame=48 --props=reference-dense.json
           npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/bloom.png --frame=30 --props=reference-dense.json
-          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/hearts-0.png --frame=4 --props=reference-dense.json
-          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/hearts-2.png --frame=6 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/recover-9.png --frame=39 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/recover-14.png --frame=44 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/recover-16.png --frame=46 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/hearts-0.png --frame=0 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/hearts-2.png --frame=2 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/comment.png --frame=95 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/overlap.png --frame=106 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/yellow-bloom.png --frame=60 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/yellow-settled.png --frame=81 --props=reference-dense.json
           npx --no-install remotion render src/index.tsx ReferenceEdit reference-review/motion.mp4 --props=reference-dense.json --codec=h264 --scale=0.5 --concurrency=2
           python - <<'PY'
           import subprocess
@@ -55,7 +62,7 @@ jobs:
               def px(x,y):
                   start=(y*1080+x)*3
                   return pixels[start:start+3]
-              assert max(px(3,3))<10
+              assert (max(px(3,3))<10 if profile=='normal' else px(3,3)[2]>10 and px(3,3)[0]<10)
               assert max(px(500,600))-min(px(500,600))>20 or max(px(700,600))-min(px(700,600))>20
               assert len(set(pixels[(1500*1080)*3:(1501*1080)*3]))>20
               # Count actual ink colors around the subtitle boundary; a missing subtitle fails.
@@ -79,7 +86,32 @@ jobs:
           a=heart_center(raw('hearts-0'),0,220,0,250)
           b=heart_center(raw('hearts-2'),0,220,0,170)
           assert a-b>45,(a,b)
-          assert raw('bloom') != raw('emphasis')
+          # Verify the *rendered* interior color recovery, not merely the TS lookup table.
+          import statistics
+          settled=raw('emphasis')
+          candidates=[]
+          for y in range(1090,1350):
+              for x in range(30,1050):
+                  i=(y*1080+x)*3
+                  r,g,b=settled[i:i+3]
+                  if 100<r<230 and g<25 and b>155:
+                      if all(settled[j+1]<30 and settled[j+2]>145 for j in (i-6,i+6,i-6480,i+6480)):
+                          candidates.append(i)
+          assert len(candidates)>300,len(candidates)
+          for name,expected in [('recover-9',.937),('recover-14',.348),('recover-16',.098)]:
+              sample=raw(name)
+              observed=statistics.median((sample[i+1]-settled[i+1])/(255-settled[i+1]) for i in candidates)
+              print(name,'white fraction',observed,'target',expected)
+              assert abs(observed-expected)<.08,(name,observed,expected)
+          assert raw('bloom') != settled
+          assert raw('yellow-bloom') != raw('yellow-settled')
+          # Dark navy background in the title band; foreground title colors remain vivid.
+          gloom=raw('emphasis')
+          assert gloom[2]>10 and gloom[0]<8
+          assert sum(1 for i in range(0,243*1080*3,3) if gloom[i]>210 and gloom[i+1]>180 and gloom[i+2]<45)>1000
+          com=raw('comment')
+          assert min(com[(330*1080+800)*3:(330*1080+800)*3+3])>230
+          assert raw('overlap') != raw('normal')
           PY
       - uses: actions/upload-artifact@v4
         with:
