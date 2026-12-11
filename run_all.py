@@ -656,7 +656,7 @@ def run_remotion_render(
             "render",
             "--serve-url",
             serve_url,
-            "VideoWithBands",
+            "ReferenceEdit" if json.loads(prop_file.read_text(encoding="utf-8")).get("editPack") == "pekora-dense-v1" else "VideoWithBands",
             relative_output_path,
             "--props",
             relative_props_path,
@@ -1296,9 +1296,12 @@ def main():
             if source_provenance:
                 for prop in props_dir.glob("clip_*.json"):
                     data = json.loads(prop.read_text(encoding="utf-8"))
-                    data.update(template="telop", variant=1)
+                    if data.get("editPack") != "pekora-dense-v1":
+                        data.update(template="telop", variant=1)
                     if source_provenance.get("subtitleProvenance") == "zh_backtranslation_unverified_audio":
                         data["bottomRichText"] = "参考翻訳字幕"
+                        if data.get("editPack") == "pekora-dense-v1":
+                            data["translationNotice"] = True
                     prop.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
             reuse_bundle = batch_idx > 1
             run_remotion_render(

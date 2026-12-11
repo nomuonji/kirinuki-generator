@@ -138,3 +138,7 @@ rotation continues across runs. Lanes without a ledger still rotate within each 
 2. Add the same id and palette count to `TEMPLATE_VARIANTS` in `packages/design_rotation.py`
    (`tests/test_design_rotation.py` fails if the two disagree).
 3. Never rename an existing id: it's stored in the publish ledger.
+
+## Pekora dense v1 — primary 今日好き production selection
+
+Pack ID `pekora-dense-v1`. The original measured typography, bloom curves, particles and layers remain in design/reference; no duplicate effect implementations. Primary schedule explicitly selects the pack; other lanes and existing stock remain unchanged. The existing clip QA and upload gates are unchanged. Reuse the existing AI provider for one batch accent-selection call; exact quote/index validation, no rewriting speech, no implied viewer comments, normal captions on provider failure. Upper panel contains the complete real scene; lower panel uses local generic face-group crop only when neighboring samples corroborate a rectangle, otherwise contains the complete scene. No face identity inference or speaker attribution, watermark masking or third-party SFX. Source audio is played once. Existing unverified-translation notice remains explicit. This is a live-action adaptation of the dense pack; do not claim face tracking equivalent to a persistent avatar. The pack supports timed audio assets but this automatic lane does not assign SFX until licensed assets and timing are verified. No previously scheduled files rewritten.
