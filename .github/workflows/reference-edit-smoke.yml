@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Install FFmpeg for synthetic reference
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - name: Geometry regression
         run: node --experimental-strip-types apps/remotion/tests/reference-model.ts
       - name: Create original synthetic source and fixtures
@@ -29,19 +31,19 @@ jobs:
           import json
           from pathlib import Path
           p = dict(videoFileName='reference-smoke/source.mp4',sourceAspect=16/9,durationInFrames=60,title=[[dict(text='編集テスト',color='yellow')],[dict(text='表情拡大',color='red')]],gameCrop=dict(x=0,y=0,w=1,h=1),faceCrop=dict(x=.5,y=.5,w=.5,h=.5),gameCrops=[],faceCrops=[],captions=[dict(startFrame=0,endFrame=30,text='通常字幕',ink='normal'),dict(startFrame=30,endFrame=60,text='強調字幕',ink='purple',motion='pop')],effects=[dict(startFrame=30,endFrame=60,kind='gloom')],audio=[],sourceVolume=1)
-          for name in ('airy','dense'):
+          for name in ('dense',):
               p['profile']=name
               Path(f'apps/remotion/reference-{name}.json').write_text(json.dumps(p,ensure_ascii=False))
           PY
-      - name: Render both profiles
+      - name: Render dense profile at both caption styles
         working-directory: apps/remotion
         run: |
           mkdir -p reference-review
-          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/airy.png --frame=15 --props=reference-airy.json
-          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/dense.png --frame=34 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/normal.png --frame=15 --props=reference-dense.json
+          npx --no-install remotion still src/index.tsx ReferenceEdit reference-review/emphasis.png --frame=34 --props=reference-dense.json
           python - <<'PY'
           import subprocess
-          for profile in ('airy','dense'):
+          for profile in ('normal','emphasis'):
               image=f'reference-review/{profile}.png'
               dims=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',image],text=True).strip()
               assert dims=='1080,1920',dims
@@ -49,7 +51,7 @@ jobs:
               def px(x,y):
                   start=(y*1080+x)*3
                   return pixels[start:start+3]
-              assert (min(px(3,3))>245 if profile=='airy' else max(px(3,3))<10)
+              assert max(px(3,3))<10
               assert max(px(500,600))-min(px(500,600))>20 or max(px(700,600))-min(px(700,600))>20
               assert len(set(pixels[(1500*1080)*3:(1501*1080)*3]))>20
           PY

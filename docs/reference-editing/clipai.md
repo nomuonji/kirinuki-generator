@@ -22,3 +22,6 @@ Use `ReferenceEdit` only for review. Input props: `profile`, `videoFileName` (lo
 Example: `cd apps/remotion && npx remotion render ReferenceEdit ../../rendered/reference-preview.mp4 --props=reference-props.json`.
 
 Previous metadata-only research is superseded by this observation. Need authorized original source footage for comparative reconstruction, rendered preview and actual playback review before marking style approved. Do not use the already edited reference as the unedited input.
+
+## Scope revision 2026-12-11
+Owner requested dense/ぺこら型 only. Airy is historical comparison evidence, no longer a selectable implementation. Fixed two independently centered 90px header rows; yellow/white/red only; adjusted purple/gold glow and blue subtitle color from native frame inspection. Exact font identity remains unverified. Synthetic render acceptance is not visual equivalence to the reference. Preserve phrase-level edits and explicitly authored timelines; no random emotion assignment.

@@ -2,14 +2,14 @@ import React from "react";
 import {AbsoluteFill,Audio,OffthreadVideo,Sequence,staticFile,useCurrentFrame} from "remotion";
 import {z} from "zod";
 import {FONT,useFontsReady} from "../shared";
-import {GEOMETRY,INKS,active,cropGeometry,validateTrack,validRect,safeAsset} from "./model";
+import {GEOMETRY,INKS,HEADER,captionSize,active,cropGeometry,validateTrack,validRect,safeAsset} from "./model";
 import type {Rect,Ink} from "./model";
 const rect=z.object({x:z.number(),y:z.number(),w:z.number(),h:z.number()});
 const track={startFrame:z.number().int().nonnegative(),endFrame:z.number().int().positive()};
 const inks=["normal","cyan","blue","red","gold","yellow","purple","muted","pink","anxious"] as const;
 export const referenceEditSchema=z.object({
  videoFileName:z.string(),sourceAspect:z.number().positive(),durationInFrames:z.number().int().positive(),
- profile:z.enum(["airy","dense"]),title:z.array(z.array(z.object({text:z.string(),color:z.enum(["yellow","white","red","pink"])}))).max(2),
+ profile:z.literal("dense").default("dense"),title:z.array(z.array(z.object({text:z.string().min(1),color:z.enum(["yellow","white","red"])})).min(1)).length(2),
  gameCrop:rect,faceCrop:rect,gameCrops:z.array(z.object({...track,rect})).default([]),faceCrops:z.array(z.object({...track,rect})).default([]),
  captions:z.array(z.object({...track,text:z.string(),ink:z.enum(inks),motion:z.enum(["hold","pop","shake"]).optional(),size:z.number().min(18).max(110).optional(),y:z.number().min(0).max(1280).optional()})),
  effects:z.array(z.object({...track,kind:z.enum(["gloom","hearts","sparkles","comment"]),text:z.string().optional()})).default([]),
@@ -25,7 +25,7 @@ const CropView:React.FC<{src:string;aspect:number;rect:Rect;dest:Rect;muted:bool
 };
 const CaptionInk:React.FC<{text:string;ink:Ink;size:number}>=({text,ink,size})=>{
  const c=INKS[ink];const ratio=size/c.size;
- const common:React.CSSProperties={fontSize:size,fontWeight:900,fontFamily:fonts[c.font],whiteSpace:"pre-wrap",lineHeight:1.06,textAlign:"center",letterSpacing:-1};
+ const common:React.CSSProperties={fontSize:size,fontWeight:c.font==="rounded"?900:400,fontFamily:fonts[c.font],whiteSpace:"pre-wrap",lineHeight:1.06,textAlign:"center",letterSpacing:-1};
  return <div style={{position:"relative",...common}}>
   <div style={{position:"absolute",inset:0,color:c.outer,WebkitTextStroke:(c.outerWidth*ratio)+"px "+c.outer,textShadow:c.shadow}}>{text}</div>
   <div style={{position:"absolute",inset:0,color:c.inner,WebkitTextStroke:(c.innerWidth*ratio)+"px "+c.inner}}>{text}</div>
@@ -33,12 +33,14 @@ const CaptionInk:React.FC<{text:string;ink:Ink;size:number}>=({text,ink,size})=>
  </div>;
 };
 const Header:React.FC<{p:Props}>=({p})=>{
- const airy=p.profile==="airy";const r=GEOMETRY[p.profile].title;
- const colors={yellow:"#ffe500",white:"#fff",red:"#ff0808",pink:"#e7a4ca"};
- const longest=Math.max(1,...p.title.map(row=>row.reduce((n,v)=>n+[...v.text].length,0)));
- const size=Math.min(airy?64:76,Math.floor(650/longest));
- return <div style={{...box(r),display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",fontFamily:airy?rounded:FONT.dela,fontWeight:900,fontSize:size,lineHeight:1.12}}>
-  {p.title.map((row,i)=><div key={i}>{row.map((v,j)=><span key={j} style={{color:colors[v.color],...(airy?{WebkitTextStroke:"4px #1b1119",paintOrder:"stroke fill",textShadow:"0 0 12px #ffafd9"}:{})} as React.CSSProperties}>{v.text}</span>)}</div>)}
+ return <div style={{...box(GEOMETRY.dense.title),background:"#000"}}>
+ {p.title.map((row,i)=>{
+ const text=row.map(v=>v.text).join("");
+ const size=Math.min(HEADER.baseSize,captionSize(text,HEADER.baseSize));
+ return <div key={i} style={{position:"absolute",top:HEADER.top+i*HEADER.rowHeight,left:0,width:720,height:HEADER.rowHeight,display:"flex",justifyContent:"center",alignItems:"center",whiteSpace:"pre",fontFamily:FONT.dela,fontWeight:400,fontSize:size,lineHeight:1.04,letterSpacing:-1.5}}>
+ <div>{row.map((v,j)=><span key={j} style={{color:HEADER.colors[v.color]}}>{v.text}</span>)}</div>
+ </div>;
+ })}
  </div>;
 };
 export const ReferenceEdit:React.FC<Props>=(p)=>{
@@ -52,7 +54,7 @@ export const ReferenceEdit:React.FC<Props>=(p)=>{
  const scale=cap?.motion==="pop"?[.88,1.10,1.06,1.02,1][Math.min(local,4)]:1;
  const shake=cap?.motion==="shake"?(local<12?Math.sin(local*2.2)*4:0):0;
  const maxSize=cap?(cap.size??INKS[cap.ink].size):0;
- const size=cap?Math.min(maxSize,Math.floor(650/Math.max(1,...cap.text.split("\n").map(l=>[...l].length)))):0;
+ const size=cap?captionSize(cap.text,maxSize):0;
  return <AbsoluteFill style={{background:g.background,overflow:"hidden"}}><div style={{position:"absolute",width:720,height:1280,transform:"scale(1.5)",transformOrigin:"top left",overflow:"hidden"}}>
  <CropView src={src} aspect={p.sourceAspect} rect={active(p.gameCrops,f)?.rect??p.gameCrop} dest={g.game} muted={false} volume={p.sourceVolume}/>
  <CropView src={src} aspect={p.sourceAspect} rect={active(p.faceCrops,f)?.rect??p.faceCrop} dest={g.face} muted volume={0}/>

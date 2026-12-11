@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import {GEOMETRY,active,cropGeometry,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
+import {GEOMETRY,HEADER,captionSize,active,cropGeometry,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
 const full={x:0,y:0,w:1,h:1};
-assert.deepEqual(cropGeometry(16/9,full,GEOMETRY.airy.game),{w:720,h:405,left:0,top:0});
-for(const profile of ["airy","dense"] as const){
+assert.deepEqual(cropGeometry(16/9,full,{x:0,y:243,w:720,h:405}),{w:720,h:405,left:0,top:0});
+for(const profile of ["dense"] as const){
  const dest=GEOMETRY[profile].face;
  const rect={x:.65,y:.5,w:.35,h:.5};
  const g=cropGeometry(16/9,rect,dest);
@@ -21,3 +21,5 @@ assert.throws(()=>cropGeometry(0,full,GEOMETRY.airy.game));
 for(const path of ["../private.mp4","/etc/secret","https://example.com/video.mp4","media//file.mp4"])assert.throws(()=>safeAsset(path));
 assert.equal(safeAsset("media/素材.mp4"),"media/素材.mp4");
 console.log("Reference geometry and timeline regression tests passed");
+
+assert.deepEqual(Object.keys(GEOMETRY),["dense"]);assert.equal(GEOMETRY.dense.game.y,243);assert.equal(GEOMETRY.dense.face.y,818);assert.equal(HEADER.rowHeight,90);assert.equal(captionSize("お願いぺこらも\n気をつけるから",60),60);assert.ok(captionSize("あ".repeat(20),60)<40);

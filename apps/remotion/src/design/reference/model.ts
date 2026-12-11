@@ -1,19 +1,18 @@
 // Coordinates are measured on 720x1280 references, scaled to the 1080x1920 output.
 export type Rect = {x:number;y:number;w:number;h:number};
-export type Profile = "airy" | "dense";
+export type Profile = "dense";
 export const GEOMETRY = {
-  airy: {background:"#fff",title:{x:0,y:0,w:720,h:284},game:{x:0,y:284,w:720,h:405},face:{x:79,y:847,w:562,h:405},captionY:729},
   dense:{background:"#000",title:{x:0,y:0,w:720,h:243},game:{x:0,y:243,w:720,h:575},face:{x:0,y:818,w:720,h:462},captionY:818},
 } satisfies Record<Profile,{background:string;title:Rect;game:Rect;face:Rect;captionY:number}>;
 
 export const INKS = {
-  normal: {fill:"#fff",inner:"#0873d6",outer:"#fff",shadow:"none",font:"rounded",size:60,innerWidth:10,outerWidth:14},
+  normal: {fill:"#fff",inner:"#0069cf",outer:"#fff",shadow:"none",font:"rounded",size:60,innerWidth:10,outerWidth:14},
   cyan: {fill:"#39d9de",inner:"#fff",outer:"#236b76",shadow:"none",font:"rounded",size:44,innerWidth:5,outerWidth:8},
   blue: {fill:"#a9bfff",inner:"#fff",outer:"#30365d",shadow:"none",font:"rounded",size:40,innerWidth:5,outerWidth:8},
   red: {fill:"#ff0808",inner:"#050505",outer:"#fff",shadow:"none",font:"display",size:78,innerWidth:12,outerWidth:16},
   gold: {fill:"#ffc000",inner:"#1b1100",outer:"#fff",shadow:"none",font:"display",size:78,innerWidth:10,outerWidth:13},
   yellow: {fill:"#ffff4e",inner:"#665900",outer:"#fff",shadow:"none",font:"rounded",size:48,innerWidth:7,outerWidth:10},
-  purple:{fill:"#ac05e5",inner:"#fff",outer:"#e1bc20",shadow:"0 0 18px #ef43ff",font:"rounded",size:88,innerWidth:9,outerWidth:17},
+  purple:{fill:"#a400db",inner:"#fff",outer:"#cfaa27",shadow:"0 0 12px #f348ff,0 0 24px #d82aea",font:"rounded",size:96,innerWidth:10,outerWidth:19},
   muted:{fill:"#202020",inner:"#fff",outer:"#1a1a1a",shadow:"none",font:"hand",size:54,innerWidth:5,outerWidth:8},
   pink:{fill:"#f7a5ce",inner:"#fff",outer:"#522e4a",shadow:"none",font:"rounded",size:50,innerWidth:5,outerWidth:8},
   anxious:{fill:"#a1b4df",inner:"#17162b",outer:"#fff",shadow:"none",font:"hand",size:51,innerWidth:7,outerWidth:10},
@@ -37,3 +36,10 @@ export function validateTrack(items:{startFrame:number;endFrame:number}[],durati
   for(const v of items){if(!Number.isInteger(v.startFrame)||!Number.isInteger(v.endFrame)||v.startFrame<end||v.endFrame<=v.startFrame||v.endFrame>duration)throw Error("Invalid/overlapping "+name+" track");end=v.endFrame;}
 }
 export const safeAsset=(path:string)=>{if(!/^[\p{L}\p{N}_. /-]+$/u.test(path)||path.startsWith("/")||path.split("/").some(x=>x===".."||x==="."||!x))throw Error("Use a local public asset path");return path;};
+
+// Independently centered fixed header rows, 720x1280 reference coordinates.
+export const HEADER = {top:26,rowHeight:90,maxWidth:640,baseSize:78,colors:{yellow:"#ffeb00",white:"#ffffff",red:"#ff0000"}} as const;
+export function captionSize(text:string,max:number) {
+ const units=Math.max(1,...text.split("\n").map(line=>[...line].reduce((n,c)=>n+(/\s/.test(c)?.35:/[\x00-\x7f]/.test(c)?.6:1),0)));
+ return Math.min(max,Math.floor(650/units));
+}
