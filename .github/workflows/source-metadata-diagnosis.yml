@@ -18,6 +18,8 @@ jobs:
           echo "$RUNNER_TEMP/bbtools" >> "$GITHUB_PATH"
       - name: Compare public metadata only
         shell: python
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           import json, re, subprocess, tempfile
           from pathlib import Path
