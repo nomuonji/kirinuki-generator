@@ -7,6 +7,10 @@ on:
       - 'run_all.py'
       - 'apps/remotion/src/design/reference/**'
       - 'tests/test_pekora_edit_pack.py'
+      - 'packages/review_audio.py'
+      - 'tests/test_review_audio.py'
+      - 'packages/quality_gate.py'
+      - 'tests/test_quality_gate.py'
       - '.github/workflows/pekora-primary-check.yml'
 permissions:
   contents: read
@@ -23,6 +27,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest discover -s tests -p test_pekora_edit_pack.py
+      - run: python -m unittest discover -s tests -p test_review_audio.py
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: pip install 'opencv-python-headless>=4.10,<5'
       - run: npm ci

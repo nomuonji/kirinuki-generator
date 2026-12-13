@@ -39,9 +39,9 @@ export const safeAsset=(path:string)=>{if(!/^[\p{L}\p{N}_. /-]+$/u.test(path)||p
 
 // Independently centered fixed header rows, 720x1280 reference coordinates.
 export const HEADER = {top:26,rowHeight:90,maxWidth:640,baseSize:78,colors:{yellow:"#fde100",white:"#ffffff",red:"#ff0000"}} as const;
-export function captionSize(text:string,max:number) {
+export function captionSize(text:string,max:number,width=650) {
  const units=Math.max(1,...text.split("\n").map(line=>[...line].reduce((n,c)=>n+(/\s/.test(c)?.35:/[\x00-\x7f]/.test(c)?.6:1),0)));
- return Math.min(max,Math.floor(650/units));
+ return Math.min(max,Math.floor(width/units));
 }
 
 export const PURPLE_GRADIENT="linear-gradient(180deg,#7800ef 12%,#d600c8 90%)";
@@ -50,3 +50,26 @@ export const headerSize=(text:string)=>Math.min(HEADER.baseSize,captionSize(text
 // Motion constants are kept in the measured data module.
 export const captionMotion=(ink:Ink,motion?:Motion):Motion=>motion??(ink==="purple"?"bloom":"hold");
 export const COMMENT_BOX={x:42,y:198,w:638,h:117} as const;
+
+// Only animate within one corroborated crop interval. Never interpolate across uncertain
+// detection, a hard cut or a different group. Contain geometry preserves the whole picture.
+export function humanCropGeometry(aspect:number,dest:Rect,track:Crop|undefined,frame:number) {
+ const h=Math.min(dest.h,dest.w/aspect),w=h*aspect;
+ const full={w,h,left:(dest.w-w)/2,top:(dest.h-h)/2};
+ if(!track||track.endFrame-track.startFrame<30)return full;
+ const target=cropGeometry(aspect,track.rect,dest);
+ const ease=(x:number)=>{const t=Math.max(0,Math.min(1,x));return t*t*t*(t*(t*6-15)+10);};
+ const edge=Math.min(12,Math.floor((track.endFrame-track.startFrame-1)/3));
+ const a=ease((frame-track.startFrame)/edge)*ease((track.endFrame-1-frame)/edge);
+ return {w:full.w+(target.w-full.w)*a,h:full.h+(target.h-full.h)*a,left:full.left+(target.left-full.left)*a,top:full.top+(target.top-full.top)*a};
+}
+// Caption times are an approximate speech proxy. Fade into/out of ducking rather than
+// abruptly pumping; this changes only added audio, not the original track.
+export function captionDuck(frame:number,rows:{startFrame:number;endFrame:number}[],base:number) {
+ let activity=0;
+ for(const r of rows){
+  const a=frame>=r.startFrame&&frame<r.endFrame?1:frame<r.startFrame?Math.max(0,1-(r.startFrame-frame)/6):Math.max(0,1-(frame-r.endFrame+1)/9);
+  activity=Math.max(activity,a);
+ }
+ return base*(1-.72*activity);
+}

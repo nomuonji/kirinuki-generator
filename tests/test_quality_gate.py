@@ -106,6 +106,14 @@ class QualityGateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "incomplete"):
                 independent_review([proposal()], transcript())
 
+    def test_audio_only_context_review_uses_existing_call(self):
+        answer=[dict(index=0,**{"pass":False},sourceSupported=True,standalone=False,completeEnding=True,payoff=True,reason="前提はタイトルにしかない")]
+        with patch("packages.quality_gate.generate_chat_completion",return_value=SimpleNamespace(text=json.dumps(answer))) as call:
+            result,_=independent_review([proposal()],transcript())
+        self.assertEqual(result,[])
+        self.assertEqual(call.call_count,1)
+        self.assertIn("heard without any title",call.call_args.args[1][0])
+
     def test_media_without_audio_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "rendered.mp4"

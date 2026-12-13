@@ -1,0 +1,48 @@
+{
+  "source": "https://github.com/nomuonji/animation-factory/blob/main/.claude/skills/youtube-duo-edit/references/HumanBGM.json",
+  "checked": "2026-12-13",
+  "tracks": [
+    {
+      "id": "amacha-nichinichi",
+      "title": "日々是好日",
+      "creator": "甘茶",
+      "source": "https://amachamusic.chagasi.com/music_nichinichikorekoujitsu.html",
+      "download": "https://amachamusic.chagasi.com/mp3/nichinichikorekoujitsu.mp3",
+      "terms": "https://amachamusic.chagasi.com/terms.html",
+      "expectedSeconds": 81,
+      "credit": "BGM：甘茶の音楽工房『日々是好日』",
+      "use": "warm conversational explanation",
+      "usageEvidence": [
+        "https://www.youtube.com/watch?v=edkc-f3bvJ4",
+        "https://yutura.net/news/archives/7483"
+      ],
+      "restrictions": [
+        "download then mux into video",
+        "no raw redistribution",
+        "no Content ID registration"
+      ],
+      "sha256": "c665e20b826b5a13a9ea26500cf8a68cd0dbd81b2a7126a38d1409a31c4b7abf"
+    },
+    {
+      "id": "amacha-otenbahime",
+      "title": "おてんば姫",
+      "creator": "甘茶",
+      "source": "https://amachamusic.chagasi.com/music_otenbahime.html",
+      "download": "https://amachamusic.chagasi.com/mp3/otenbahime.mp3",
+      "terms": "https://amachamusic.chagasi.com/terms.html",
+      "expectedSeconds": 127,
+      "credit": "BGM：甘茶の音楽工房『おてんば姫』",
+      "use": "playful pizzicato / dialogue quiz",
+      "usageEvidence": [
+        "https://www.youtube.com/watch?v=tsHCubYZThQ",
+        "https://www.youtube.com/watch?v=RXZlFh5A2a0"
+      ],
+      "restrictions": [
+        "download then mux into video",
+        "no raw redistribution",
+        "no Content ID registration"
+      ],
+      "sha256": "7f5782b6a5cebb9bf121fd74e70d2fde9c35ff799d0af09119aae206a47b4ced"
+    }
+  ]
+}
