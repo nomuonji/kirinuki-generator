@@ -23,3 +23,9 @@ def failure_reason(code: int) -> str:
 
 def stop_provider(reason: str, consecutive_transport: int) -> bool:
     return reason in PROVIDER_STOP or (reason=="bilibili_transport" and consecutive_transport>=2)
+
+
+def retry_cooldown_hours(attempts: int, reason: str) -> int:
+    """Keep the existing 3-attempt ceiling; do not retry denial immediately."""
+    delay=(6,24,72)[min(max(attempts,1)-1,2)]
+    return max(delay,24) if reason=="bilibili_access_denied" else delay

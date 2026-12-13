@@ -8,6 +8,11 @@ from packages.source_failure import classify_bbdown, failure_reason, stop_provid
 from bilibili_source import _run_bbdown, SourceFailure
 
 class SourceFailureTests(unittest.TestCase):
+    def test_backoff_is_bounded_and_denial_never_retried_immediately(self):
+        from packages.source_failure import retry_cooldown_hours
+        self.assertEqual([retry_cooldown_hours(i,"bilibili_transport") for i in (1,2,3)], [6,24,72])
+        self.assertEqual(retry_cooldown_hours(1,"bilibili_access_denied"),24)
+
     def test_bounded_diagnostic_classes(self):
         for raw,expected in [
             ("HTTP status code: 403 Forbidden",20),

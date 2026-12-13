@@ -174,11 +174,12 @@ def approved_candidates(discovery, processed_entries, folder, now=None, reg=None
                  p.get("videoId") in {sid,r.get("officialYoutubeVideoId")}]
         if any(p.get("status")=="completed" or (p.get("videoId")!=sid and int(p.get("uploadedClips") or 0)>0) for p in related): continue
         prior=byid.get(sid,{})
-        if int(prior.get("attempts") or 0)>=3: continue
+        from packages.source_failure import PERMANENT_SOURCE, retry_cooldown_hours
+        if prior.get("reason") in PERMANENT_SOURCE or int(prior.get("attempts") or 0)>=3: continue
         if prior.get("processedAt"):
             try:
                 elapsed=(now-datetime.fromisoformat(prior["processedAt"].replace("Z","+00:00"))).total_seconds()
-                if elapsed<21600: continue
+                if elapsed<3600*retry_cooldown_hours(int(prior.get("attempts") or 1),prior.get("reason","")): continue
             except ValueError: continue
         priority=next(a["priority"] for a in (reg or load_registry())["accounts"] if a["name"]==r["author"])
         groups.setdefault(r["episodeKey"],[]).append({"videoId":sid,"sourcePlatform":"bilibili","bvid":r["bvid"],"page":r["page"],
@@ -250,14 +251,14 @@ def catalog_stock_candidates(discovery, processed_entries, reg=None, now=None, m
             if any(e.get("status")=="completed" or (e.get("videoId")!=sid and int(e.get("uploadedClips") or 0)>0) for e in related):
                 reject({**row,"episodeKey":ep}, "completed_or_partial_episode"); continue
             prior = byid.get(sid,{})
-            from packages.source_failure import PERMANENT_SOURCE
+            from packages.source_failure import PERMANENT_SOURCE, retry_cooldown_hours
             if prior.get("reason") in PERMANENT_SOURCE:
                 reject({**row,"episodeKey":ep}, "source_unavailable_or_access_denied"); continue
             if int(prior.get("attempts") or 0)>=3:
                 reject({**row,"episodeKey":ep}, "attempt_limit"); continue
             if prior.get("processedAt"):
                 try:
-                    if (now-datetime.fromisoformat(prior["processedAt"].replace("Z","+00:00"))).total_seconds()<21600:
+                    if (now-datetime.fromisoformat(prior["processedAt"].replace("Z","+00:00"))).total_seconds()<3600*retry_cooldown_hours(int(prior.get("attempts") or 1),prior.get("reason","")):
                         reject({**row,"episodeKey":ep}, "retry_cooldown"); continue
                 except (ValueError,TypeError):
                     reject({**row,"episodeKey":ep}, "invalid_retry_timestamp"); continue

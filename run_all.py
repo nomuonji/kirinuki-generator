@@ -860,6 +860,25 @@ def main():
 
     stages = state.setdefault("stages", {})
     artifacts = state.setdefault("artifacts", {})
+    from packages import source_cache
+    private_cache = source_cache.cache_folder(drive_parent_id)
+    checkpoints = artifacts.setdefault("sourceCheckpoints", {})
+
+    def save_checkpoint(stage, path):
+        if not private_cache or not path.exists(): return
+        try:
+            receipt = source_cache.save(drive_service, private_cache, args.video_id, stage, path, checkpoints.get(stage))
+            if receipt:
+                checkpoints[stage] = receipt
+                persist_state()
+        except Exception as exc:
+            print("SOURCE_CACHE_SAVE_FAILED",stage,type(exc).__name__,flush=True)
+
+    def restore_checkpoint(stage, path):
+        if source_cache.restore(drive_service, private_cache, args.video_id, stage, path, checkpoints.get(stage)):
+            print("SOURCE_CACHE_HIT",stage,flush=True)
+            return True
+        return False
     for key in ("download", "transcribe", "clips"):
         stage_info = stages.setdefault(key, {})
         stage_info.setdefault("done", False)
@@ -924,6 +943,8 @@ def main():
     # This try...finally block ensures cleanup happens even if the pipeline fails
     try:
         download_stage = stages.get("download", {})
+        if download_stage.get("done"):
+            restore_checkpoint("video",video_path)
         need_download = not download_stage.get("done") or not video_path.exists()
         if need_download:
             # --- 3. Download Video ---
@@ -953,6 +974,7 @@ def main():
             requested_batches = determine_batch_count(duration_seconds)
             state["requestedBatches"] = requested_batches
             persist_state()
+            save_checkpoint("video",video_path)
         else:
             print("Download stage already marked complete; reusing existing video if present.")
             if not video_path.exists():
@@ -1003,6 +1025,11 @@ def main():
         persist_state()
 
         transcribe_stage = stages.get("transcribe", {})
+        if transcribe_stage.get("done"):
+            restored = restore_checkpoint("transcript",transcript_path)
+            if restored and source_provenance and args.bilibili_subtitle_lang == "auto":
+                if not restore_checkpoint("provenance",transcript_path.with_suffix(".provenance.json")):
+                    transcript_path.unlink(missing_ok=True)
         need_transcribe = not transcribe_stage.get("done") or not transcript_path.exists()
         transcript_failed = False
         if need_transcribe:
@@ -1022,6 +1049,8 @@ def main():
                 raise RuntimeError("Transcript generation failed")
             transcribe_stage["done"] = True
             persist_state()
+            save_checkpoint("transcript",transcript_path)
+            save_checkpoint("provenance",transcript_path.with_suffix(".provenance.json"))
         else:
             print("Transcription stage already completed; reusing existing transcript.")
             if not transcript_path.exists():
