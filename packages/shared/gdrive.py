@@ -139,7 +139,7 @@ def upload_file(
         try:
             media = MediaFileUpload(str(local_path), resumable=local_path.stat().st_size > resumable_threshold_bytes)
             request = service.files().create(body=file_metadata, media_body=media, fields="id")
-            if media.resumable:
+            if media.resumable():
                 response = None
                 while response is None:
                     status, response = request.next_chunk()

@@ -34,6 +34,8 @@ on:
       - 'tests/test_direct_publish.py'
       - 'tests/test_youtube_direct.py'
       - 'tests/test_operations.py'
+      - 'tests/test_gdrive_upload.py'
+      - 'packages/shared/gdrive.py'
       - '.github/workflows/private-render-smoke.yml'
       - '.github/workflows/operations-tests.yml'
   pull_request:
@@ -68,6 +70,8 @@ on:
       - 'packages/shared/gdrive.py'
       - 'apps/cli/generate_clips.py'
       - 'tests/test_operations.py'
+      - 'tests/test_gdrive_upload.py'
+      - 'packages/shared/gdrive.py'
       - '.github/workflows/main.yml'
       - '.github/workflows/main-secondary.yml'
       - '.github/workflows/main-tertiary.yml'
@@ -90,7 +94,7 @@ jobs:
       - name: Install direct publisher test dependencies
         run: python -m pip install --disable-pip-version-check requests google-api-python-client google-auth-httplib2 google-auth-oauthlib pydantic python-dotenv
       - name: Run operations unit tests
-        run: python -m unittest -v tests.test_operations tests.test_quality_gate tests.test_direct_publish tests.test_youtube_direct tests.test_readiness tests.test_opencode_go tests.test_gemini_provider tests.test_gemini_quota tests.test_design_rotation tests.test_editorial_comments tests.test_kyousuki_researched_telop
+        run: python -m unittest -v tests.test_gdrive_upload tests.test_operations tests.test_quality_gate tests.test_direct_publish tests.test_youtube_direct tests.test_readiness tests.test_opencode_go tests.test_gemini_provider tests.test_gemini_quota tests.test_design_rotation tests.test_editorial_comments tests.test_kyousuki_researched_telop
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
