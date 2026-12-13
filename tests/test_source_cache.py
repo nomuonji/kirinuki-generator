@@ -11,6 +11,28 @@ class SourceCacheTest(unittest.TestCase):
             self.assertIsNone(c.cache_folder("stock"))
         with patch.dict(os.environ,{"KIRINUKI_PRIVATE_SOURCE_CACHE_FOLDER_ID":"private"}):
             self.assertEqual(c.cache_folder("stock"),"private")
+    def test_auto_private_folder_requires_explicit_owner_only(self):
+        svc=Mock()
+        svc.files().list().execute.return_value={"files":[{"id":"private"}]}
+        svc.files().get().execute.return_value={"id":"private","mimeType":c.FOLDER_MIME,"ownedByMe":True,"shared":False}
+        svc.permissions().list().execute.return_value={"permissions":[{"role":"owner","type":"user"}]}
+        with patch.dict(os.environ,{"KIRINUKI_PRIVATE_SOURCE_CACHE_FOLDER_ID":"","KIRINUKI_AUTO_PRIVATE_SOURCE_CACHE":"1"}):
+            self.assertEqual(c.resolve_cache_folder(svc,"stock"),"private")
+            svc.files().create.assert_not_called()
+            svc.permissions().list().execute.return_value={"permissions":[{"role":"owner","type":"user"},{"role":"reader","type":"anyone"}]}
+            self.assertIsNone(c.resolve_cache_folder(svc,"stock"))
+            svc.files().get().execute.return_value={"id":"private","mimeType":c.FOLDER_MIME,"ownedByMe":True,"shared":True}
+            self.assertIsNone(c.resolve_cache_folder(svc,"stock"))
+    def test_auto_provisions_new_private_root_without_sharing(self):
+        svc=Mock()
+        svc.files().list().execute.return_value={"files":[]}
+        svc.files().create().execute.return_value={"id":"private"}
+        svc.files().get().execute.return_value={"id":"private","mimeType":c.FOLDER_MIME,"ownedByMe":True,"shared":False}
+        svc.permissions().list().execute.return_value={"permissions":[{"role":"owner","type":"user"}]}
+        with patch.dict(os.environ,{"KIRINUKI_PRIVATE_SOURCE_CACHE_FOLDER_ID":"","KIRINUKI_AUTO_PRIVATE_SOURCE_CACHE":"1"}):
+            self.assertEqual(c.resolve_cache_folder(svc,"stock"),"private")
+            self.assertEqual(svc.files().create.call_args.kwargs["body"]["parents"],["root"])
+            svc.permissions().create.assert_not_called()
     def test_verified_restore_and_wrong_source(self):
         with tempfile.TemporaryDirectory() as d:
             src=Path(d)/"src.json";src.write_text('{"text":"fixture"}')

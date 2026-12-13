@@ -861,7 +861,8 @@ def main():
     stages = state.setdefault("stages", {})
     artifacts = state.setdefault("artifacts", {})
     from packages import source_cache
-    private_cache = source_cache.cache_folder(drive_parent_id)
+    private_cache = source_cache.resolve_cache_folder(drive_service,drive_parent_id)
+    print("SOURCE_CACHE", "enabled" if private_cache else "disabled", flush=True)
     checkpoints = artifacts.setdefault("sourceCheckpoints", {})
 
     def save_checkpoint(stage, path):
