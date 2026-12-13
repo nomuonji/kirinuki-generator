@@ -5,6 +5,6 @@
   "sha256": "8fe57310acacaf0db202595cfa8efa0e32090bc18a2906283041e88efb1750bc",
   "posting": false,
   "stock": false,
-  "attempt": 2,
-  "correction": "Use actual validated npm workspace installation at repository root; prefix installed no Remotion executable."
+  "attempt": 3,
+  "correction": "Production editorial transcript parser accepts canonical start/end (including start=0), legacy duration aliases, rejects malformed times. Preflight validates downstream parser before LLM; persist stage receipt for failed preview."
 }
