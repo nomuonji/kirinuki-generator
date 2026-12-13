@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'packages/pekora_edit_pack.py'
+      - 'packages/semantic_edit_patterns.py'
+      - 'configs/semantic_edit_patterns.json'
+      - 'tests/test_semantic_edit_patterns.py'
       - 'apps/cli/render_clips.py'
       - 'run_all.py'
       - 'apps/remotion/src/design/reference/**'
@@ -28,6 +31,7 @@ jobs:
           node-version: '22'
       - run: python -m unittest discover -s tests -p test_pekora_edit_pack.py
       - run: python -m unittest discover -s tests -p test_review_audio.py
+      - run: python -m unittest discover -s tests -p test_semantic_edit_patterns.py
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: pip install 'opencv-python-headless>=4.10,<5'
       - run: npm ci
@@ -41,7 +45,9 @@ jobs:
           import json
           from pathlib import Path
           props=dict(videoFileName='pack-check/source.mp4',durationInFrames=120,topRichText='会話の**転機**',bottomRichText='気持ちを伝える',subtitleTimeline=[dict(startFrame=0,endFrame=60,text='本当に好き'),dict(startFrame=60,endFrame=120,text='ありがとう')],reactionTimeline=[dict(startFrame=75,durationInFrames=30,text='会話が変わる',emotion='editorial')])
-          result=prepare(props,'apps/remotion/public/pack-check/source.mp4',[dict(index=0,quote='本当に好き',ink='purple',bloom=True,effect='hearts')])
+          result=prepare(props,'apps/remotion/public/pack-check/source.mp4',dict(pattern='affection',beats=[dict(role='affection',index=0,quote='本当に好き'),dict(role='response',index=1,quote='ありがとう')],evidenceFlags=[]))
+          assert result['editPackAudit']['semanticPlan']['pattern']=='affection'
+          assert result['captions'][0]['ink']=='pink'
           result['translationNotice']=True
           assert not result['faceCrops']
           assert result['sourceVolume']==1 and result['audio']==[]
