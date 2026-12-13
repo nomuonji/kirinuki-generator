@@ -4,7 +4,7 @@ import re
 
 EXIT_REASONS={20:"bilibili_access_denied",21:"bilibili_unavailable",22:"bilibili_transport",23:"bilibili_tool",24:"bilibili_unknown",25:"bilibili_invalid_media"}
 PROVIDER_STOP={"bilibili_access_denied","bilibili_tool"}
-PERMANENT_SOURCE={"bilibili_unavailable","bilibili_access_denied"}
+PERMANENT_SOURCE={"bilibili_unavailable"}  # denial may include temporary rate-limiting; preserve bounded backoff
 
 def classify_bbdown(log: str, *, timed_out: bool=False) -> int:
     # Exact HTTP status context, not arbitrary digits in titles or URLs.

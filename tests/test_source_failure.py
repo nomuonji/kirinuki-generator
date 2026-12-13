@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
-from packages.source_failure import classify_bbdown, failure_reason, stop_provider
+from packages.source_failure import classify_bbdown, failure_reason, stop_provider, PERMANENT_SOURCE
 from bilibili_source import _run_bbdown, SourceFailure
 
 class SourceFailureTests(unittest.TestCase):
@@ -21,6 +21,7 @@ class SourceFailureTests(unittest.TestCase):
         self.assertEqual(classify_bbdown("",timed_out=True),22)
     def test_circuit_does_not_probe_other_sources_on_access_denial(self):
         self.assertTrue(stop_provider(failure_reason(20),0))
+        self.assertNotIn(failure_reason(20),PERMANENT_SOURCE) # rate-limits must not permanently discard the source
         self.assertFalse(stop_provider(failure_reason(21),0))
         self.assertFalse(stop_provider(failure_reason(22),1))
         self.assertTrue(stop_provider(failure_reason(22),2))
