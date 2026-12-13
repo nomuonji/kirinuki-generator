@@ -9,6 +9,8 @@ on:
       - 'bilibili_source.py'
       - 'packages/source_failure.py'
       - 'tests/test_source_failure.py'
+      - 'packages/source_cache.py'
+      - 'tests/test_source_cache.py'
       - '.github/workflows/main.yml'
       - 'tests/test_kyousuki_sources.py'
       - '.github/workflows/kyousuki-source-pool-check.yml'
@@ -30,6 +32,8 @@ jobs:
           python -m py_compile packages/kyousuki_sources.py youtube_watcher.py run_all.py bilibili_source.py
           python -m unittest discover -s tests -p test_kyousuki_sources.py -v
           python -m unittest discover -s tests -p test_source_failure.py -v
+          python -m pip install --disable-pip-version-check google-api-python-client google-auth-httplib2 google-auth-oauthlib python-dotenv
+          python -m unittest discover -s tests -p test_source_cache.py -v
           python -m unittest discover -s tests -p test_operations.py -v
       - name: Read public search index data branch (no execution)
         if: github.head_ref == 'feat/kyousuki-catalog' && github.event.pull_request.head.repo.full_name == github.repository
