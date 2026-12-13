@@ -1,0 +1,64 @@
+name: Bilibili yt-dlp transfer probe
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/bilibili-ytdlp-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned release and media tools
+        run: |
+          python -m pip install --disable-pip-version-check yt-dlp==2026.12.12
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m yt_dlp --version
+      - name: Verify ordinary transfer using public Big Buck Bunny control
+        shell: python
+        run: |
+          import json, math, re, subprocess, sys, tempfile, time
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          from packages.source_failure import classify_bbdown
+          with tempfile.TemporaryDirectory(prefix="bili-ytdlp-") as d:
+              root=Path(d)
+              t=time.monotonic()
+              cmd=[sys.executable,"-m","yt_dlp","--ignore-config","--no-playlist",
+                   "--no-cache-dir","--retries","0","--fragment-retries","0",
+                   "--extractor-retries","0","--socket-timeout","20",
+                   "--merge-output-format","mp4","-f","bv[ext=mp4]+ba[ext=m4a]/b[ext=mp4]",
+                   "-o",str(root/"control.%(ext)s"),
+                   "https://www.bilibili.com/video/BV1Fb4111732/"]
+              try:
+                  p=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
+              except subprocess.TimeoutExpired:
+                  print("PROBE_RESULT",json.dumps({"status":"timeout","elapsed":round(time.monotonic()-t,1)}),flush=True)
+                  raise SystemExit(1)
+              if p.returncode:
+                  msg=p.stdout+"\n"+p.stderr
+                  reason=classify_bbdown(msg)
+                  status_codes=sorted(set(re.findall(r'(?:HTTP(?: Error|Error)?|status code)\s*[:=]?\s*(\d{3})\b',msg,re.I)))
+                  print("PROBE_RESULT",json.dumps({"status":"failed","category":reason,
+                      "httpStatus":status_codes,"partialBytes":sum(x.stat().st_size for x in root.iterdir() if x.is_file()),
+                      "elapsed":round(time.monotonic()-t,1)}),flush=True)
+                  raise SystemExit(1)
+              f=root/"control.mp4"
+              if not f.is_file() or f.stat().st_size==0:
+                  raise SystemExit("Missing actual MP4")
+              meta=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(f)]))
+              streams={s["codec_type"] for s in meta["streams"]}
+              duration=float(meta["format"]["duration"])
+              assert {"video","audio"}<=streams and math.isfinite(duration) and duration>0
+              subprocess.run(["ffmpeg","-v","error","-xerror","-i",str(f),"-f","null","-"],check=True,timeout=120)
+              print("PROBE_RESULT",json.dumps({"status":"success","bytes":f.stat().st_size,
+                  "duration":duration,"streams":sorted(streams),"elapsed":round(time.monotonic()-t,1)}),flush=True)
