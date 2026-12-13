@@ -134,7 +134,12 @@ def download_video(bvid: str, page: int, output: Path, expected_mid: str = '') -
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="bilibili-video-", dir=output.parent) as temp:
         directory = Path(temp)
-        options = ["--skip-subtitle", "--skip-cover", "--encoding-priority", "avc,hevc,av1"]
+        # The live control failed at transport with parallel defaults, although
+        # metadata exposed both streams. Use normal HTTPS to the returned host,
+        # without parallel range requests or automatic host substitution.
+        options = ["--skip-subtitle", "--skip-cover", "--encoding-priority", "avc,hevc,av1",
+                   "--multi-thread", "false", "--force-http", "false",
+                   "--force-replace-host", "false"]
         if expected_mid:
             if not expected_mid.isdigit():
                 raise ValueError("Invalid approved uploader MID")
