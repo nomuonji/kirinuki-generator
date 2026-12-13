@@ -1,0 +1,46 @@
+name: Source metadata diagnosis (read only)
+on:
+  pull_request:
+    paths: ['.github/workflows/source-metadata-diagnosis.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.head_ref == 'diagnostic/kyousuki-source-metadata' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          dotnet tool install --tool-path "$RUNNER_TEMP/bbtools" BBDown --version 1.6.3
+          echo "$RUNNER_TEMP/bbtools" >> "$GITHUB_PATH"
+      - name: Compare public metadata only
+        shell: python
+        run: |
+          import json, re, subprocess, tempfile
+          from pathlib import Path
+          from packages.source_failure import classify_bbdown, failure_reason
+          results=[]
+          for label,bvid in [('licensed_control','BV1wg4tzeEAV'),('failed_catalog_source','BV1xUpd64E3S')]:
+              with tempfile.TemporaryDirectory() as d:
+                  try:
+                      p=subprocess.run(['BBDown',f'https://www.bilibili.com/video/{bvid}/','--only-show-info'],cwd=d,capture_output=True,text=True,timeout=65)
+                      output=p.stdout+p.stderr
+                      rec=dict(label=label,exit=p.returncode,category=failure_reason(classify_bbdown(output)) if p.returncode else 'metadata_returned',
+                          videoFormats=bool(re.search(r'共计[1-9]\d*条视频流',output)),audioFormats=bool(re.search(r'共计[1-9]\d*条音频流',output)))
+                  except subprocess.TimeoutExpired:
+                      rec=dict(label=label,category='metadata_timeout')
+                  if any(p.suffix.lower() in ('.mp4','.m4s','.flv','.srt','.ass') for p in Path(d).rglob('*')):
+                      raise RuntimeError('unexpected media in metadata-only check')
+                  results.append(rec)
+                  print('SOURCE_METADATA_DIAGNOSIS',json.dumps(rec),flush=True)
+                  if rec['category']=='bilibili_access_denied':
+                      break
+          Path('source-metadata-diagnosis.json').write_text(json.dumps(results,indent=2))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-metadata-diagnosis
+          path: source-metadata-diagnosis.json
+          retention-days: 3
