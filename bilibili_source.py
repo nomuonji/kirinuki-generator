@@ -124,7 +124,18 @@ def _run_bbdown(url: str, page: int, directory: Path, options: list[str], timeou
             log.seek(max(0,size-65536))
             last=log.read(65536)
             code=classify_bbdown((first+b"\n"+last).decode("utf-8",errors="replace"),timed_out=expired)
-            print(f"BILIBILI_DOWNLOAD_FAILURE category={EXIT_REASONS[code]} exit={exit_code} elapsed={time.monotonic()-started:.1f}s",flush=True)
+            # Record partial transfer evidence without exposing filenames or signed URLs.
+            # Diagnostic collection must never mask the original provider failure.
+            files = partial_bytes = 0
+            try:
+                for path in directory.rglob("*"):
+                    if path.is_file():
+                        files += 1
+                        partial_bytes += path.stat().st_size
+            except OSError:
+                pass
+            stage = "subtitles" if "--sub-only" in options else "video"
+            print(f"BILIBILI_DOWNLOAD_FAILURE category={EXIT_REASONS[code]} exit={exit_code} elapsed={time.monotonic()-started:.1f}s stage={stage} partial_files={files} partial_bytes={partial_bytes}",flush=True)
             raise SourceFailure(code)
 
 
@@ -156,33 +167,46 @@ def download_video(bvid: str, page: int, output: Path, expected_mid: str = '') -
     return duration
 
 
-def download_transcript(bvid: str, page: int, video: Path, output: Path, language: str) -> list[dict]:
+def _fetch_subtitle_tracks(bvid: str, page: int, video: Path, output: Path) -> dict:
+    """One provider request per subtitle stage; collect valid tracks for all languages."""
     url = source_url(bvid, page)
     duration = video_duration(video.resolve())
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
+    tracks = {}
     with tempfile.TemporaryDirectory(prefix="bilibili-subs-", dir=output.parent) as temp:
         directory = Path(temp)
         _run_bbdown(url, page, directory, ["--sub-only", "--skip-ai", "false"], 180)
-        matches = []
         for path in directory.rglob("*.srt"):
             family, ai = _track_language(path)
-            if family != language:
-                continue
             try:
                 segments = parse_srt(path, duration)
             except (ValueError, UnicodeError, OSError):
                 continue
-            matches.append((ai, -len(segments), path.name, segments))
-        if not matches:
-            raise RuntimeError(f"No valid {language} subtitle track for selected Bilibili part")
-        ai, _, _, segments = min(matches, key=lambda item: item[:3])
-        candidate = directory / "transcript.json"
+            candidate = (ai, -len(segments), path.name, segments)
+            prior = tracks.get(family)
+            if prior is None or candidate[:3] < prior[:3]:
+                tracks[family] = candidate
+    return tracks
+
+
+def _write_subtitle_track(tracks: dict, language: str, output: Path) -> list[dict]:
+    if language not in tracks:
+        raise RuntimeError(f"No valid {language} subtitle track for selected Bilibili part")
+    ai, _, _, segments = tracks[language]
+    output = output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="bilibili-subs-write-", dir=output.parent) as temp:
+        candidate = Path(temp) / "transcript.json"
         candidate.write_text(json.dumps(segments, ensure_ascii=False, indent=2), encoding="utf-8")
         candidate.replace(output)
     print(f"BILIBILI_SUBTITLES language={language} ai={ai} cues={len(segments)} "
-          f"last_end={segments[-1]['end']:.3f} video_duration={duration:.3f}")
+          f"last_end={segments[-1]['end']:.3f}")
     return segments
+
+
+def download_transcript(bvid: str, page: int, video: Path, output: Path, language: str) -> list[dict]:
+    return _write_subtitle_track(_fetch_subtitle_tracks(bvid, page, video, output), language, output)
 
 
 def auto_transcript(bvid: str, page: int, video: Path, output: Path) -> list[dict]:
@@ -190,8 +214,9 @@ def auto_transcript(bvid: str, page: int, video: Path, output: Path) -> list[dic
     output.parent.mkdir(parents=True,exist_ok=True)
     provenance=output.with_suffix(".provenance.json")
     provenance.unlink(missing_ok=True)
+    tracks=_fetch_subtitle_tracks(bvid,page,video,output)
     try:
-        segments=download_transcript(bvid,page,video,output,"ja")
+        segments=_write_subtitle_track(tracks,"ja",output)
         mode="ja_source_caption"
     except RuntimeError as exc:
         if not str(exc).startswith("No valid ja subtitle track"):
@@ -199,7 +224,7 @@ def auto_transcript(bvid: str, page: int, video: Path, output: Path) -> list[dic
         from packages.opencode_go import generate_chat_completion
         with tempfile.TemporaryDirectory(prefix="bilibili-translate-",dir=output.parent) as tmp:
             raw=Path(tmp)/"zh.json"
-            src=download_transcript(bvid,page,video,raw,"zh")
+            src=_write_subtitle_track(tracks,"zh",raw)
             segments=[]
             for offset in range(0,len(src),60):
                 batch=src[offset:offset+60]
