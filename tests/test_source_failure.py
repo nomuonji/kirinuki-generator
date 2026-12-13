@@ -41,6 +41,8 @@ class SourceFailureTests(unittest.TestCase):
             self.assertEqual(options[options.index("--force-http")+1],"false")
             self.assertEqual(options[options.index("--force-replace-host")+1],"false")
             self.assertIn("<ownerMid>_<aid>_<cid>",options)
+            self.assertIn("--use-aria2c",options)
+            self.assertIn("--max-tries=1",options[options.index("--aria2c-args")+1])
             (directory/"123_456_789.mp4").write_bytes(b"fixture")
         with tempfile.TemporaryDirectory() as d,patch("bilibili_source._run_bbdown",side_effect=transfer),patch("bilibili_source.video_duration",return_value=20):
             output=Path(d)/"out.mp4"

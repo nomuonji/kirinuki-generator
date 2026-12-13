@@ -139,7 +139,8 @@ def download_video(bvid: str, page: int, output: Path, expected_mid: str = '') -
         # without parallel range requests or automatic host substitution.
         options = ["--skip-subtitle", "--skip-cover", "--encoding-priority", "avc,hevc,av1",
                    "--multi-thread", "false", "--force-http", "false",
-                   "--force-replace-host", "false"]
+                   "--force-replace-host", "false", "--use-aria2c",
+                   "--aria2c-args", "-x1 -s1 -j1 --max-tries=1 --connect-timeout=20 --timeout=30"]
         if expected_mid:
             if not expected_mid.isdigit():
                 raise ValueError("Invalid approved uploader MID")

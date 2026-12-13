@@ -3,3 +3,5 @@ Run 49121634834: selection passed (4 candidates), all four BBDown exits 1 after 
 
 ## Transport correction
 Metadata-only run 49129199066 verified video and audio formats for the licensed control and failed catalog source. Actual licensed control run 49128558471 failed with `bilibili_transport` after 373.3 seconds, whereas run 49128433138 had previously transferred 119470328 bytes and 1526 subtitle cues. BBDown defaults to parallel ranges, forced HTTP and host substitution. Use serial, ordinary HTTPS to the returned host instead; no proxy, alternate API, login, or access-control bypass. This is a transport hypothesis, not a proven permanent upstream fix. Verify with the existing licensed control before marking acquisition restored.
+
+Serial native transfer hypothesis failed on licensed control run 49129699807 after 48.1 seconds (unknown category). Candidate now tests the documented external aria2c transport with one connection and one try, no forced HTTP, no host substitution. Do not merge without actual transfer success. This is a change to the transport implementation, not access permissions.
