@@ -60,7 +60,7 @@ const Header:React.FC<{p:Props}>=({p})=>{
  {p.title.map((row,i)=>{
  const text=row.map(v=>v.text).join("");
  const size=headerSize(text);
- return <div key={i} style={{position:"absolute",top:HEADER.top+i*HEADER.rowHeight,left:0,width:720,height:HEADER.rowHeight,display:"flex",justifyContent:"center",alignItems:"center",whiteSpace:"pre",fontFamily:FONT.dela,fontWeight:400,fontSize:size,lineHeight:1.04,letterSpacing:-1.5}}>
+ return <div key={i} style={{position:"absolute",top:HEADER.top+i*HEADER.rowHeight,left:p.layoutMode==="human"?0:i===0?18:0,width:720,height:HEADER.rowHeight,display:"flex",justifyContent:"center",alignItems:"center",whiteSpace:"pre",fontFamily:FONT.dela,fontWeight:400,fontSize:size,lineHeight:1.04,letterSpacing:-1.5}}>
  <div>{row.map((v,j)=><span key={j} style={{color:HEADER.colors[v.color]}}>{v.text}</span>)}</div>
  </div>;
  })}

@@ -24,3 +24,7 @@ error_capture_failed.png
 # Google OAuth
 client_secret.json
 gdrive_token.json
+# Review-only licensed BGM downloads (never redistribute raw media)
+apps/remotion/public/review-audio/
+apps/remotion/review-audio-props.json
+apps/remotion/review-audio.mp4

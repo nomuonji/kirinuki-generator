@@ -35,6 +35,7 @@ jobs:
         run: |
           mkdir -p apps/remotion/public/pack-check
           ffmpeg -v error -f lavfi -i 'testsrc2=size=640x360:rate=30' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac apps/remotion/public/pack-check/source.mp4
+          ffmpeg -v error -f lavfi -i 'sine=frequency=880:sample_rate=44100' -t 4 apps/remotion/public/pack-check/tone.wav
           python - <<'PY'
           from packages.pekora_edit_pack import prepare
           import json
@@ -43,6 +44,12 @@ jobs:
           result=prepare(props,'apps/remotion/public/pack-check/source.mp4',[dict(index=0,quote='本当に好き',ink='purple',bloom=True,effect='hearts')])
           result['translationNotice']=True
           assert not result['faceCrops']
+          assert result['sourceVolume']==1 and result['audio']==[]
+          # Explicit synthetic fixture: simulate a confirmed crop and an added tone.
+          # Production remains source-only. A gap in captions lets ducking be measured.
+          result['faceCrops']=[dict(startFrame=0,endFrame=120,rect=dict(x=.25,y=.20,w=.50,h=.57))]
+          result['captions'][0]['endFrame']=30
+          result['audio']=[dict(startFrame=0,endFrame=120,file='pack-check/tone.wav',volume=.10,duckWithCaptions=True)]
           Path('apps/remotion/pack-check.json').write_text(json.dumps(result,ensure_ascii=False))
           PY
       - name: Render the same composition used by production
@@ -57,6 +64,16 @@ jobs:
           d=json.load(open('pack-review/probe.json'))
           assert any(s.get('width')==540 and s.get('height')==960 for s in d['streams'])
           assert sum(s['codec_type']=='audio' for s in d['streams'])==1
+          import math, struct, subprocess
+          pcm=subprocess.check_output(['ffmpeg','-v','error','-i','pack-review/motion.mp4','-ac','1','-ar','16000','-f','s16le','-'])
+          samples=struct.unpack('<'+'h'*(len(pcm)//2),pcm)
+          def tone(start,end,f):
+              x=samples[int(start*16000):int(end*16000)]
+              return 2*math.hypot(sum(v*math.cos(2*math.pi*f*i/16000) for i,v in enumerate(x)),sum(v*math.sin(2*math.pi*f*i/16000) for i,v in enumerate(x)))/len(x)
+          speech=tone(.3,.8,440); gap=tone(1.35,1.65,440)
+          low=tone(.3,.8,880); high=tone(1.35,1.65,880)
+          print('original tone speech/gap',speech,gap,'added tone duck/un-duck',low,high)
+          assert .85<speech/gap<1.15 and high>low*2 and low>2
           PY
       - uses: actions/upload-artifact@v4
         with:
