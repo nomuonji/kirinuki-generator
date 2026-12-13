@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 import os
 import pathlib
 import re
@@ -36,12 +37,24 @@ def _load_transcript(path: pathlib.Path) -> List[dict[str, Any]]:
         if not text:
             continue
         try:
-            start = float(item.get("start") or item.get("startTime") or 0.0)
-            duration = float(item.get("dur") or item.get("duration") or item.get("durationSec") or 0.0)
-        except (TypeError, ValueError):
+            # Match the cutter's canonical start/end schema, preserving zero.
+            raw_start = item.get("start")
+            if raw_start is None:
+                raw_start = item.get("startTime")
+            if raw_start is None:
+                continue
+            start = float(raw_start)
+            if item.get("end") is not None:
+                end = float(item["end"])
+            else:
+                duration = next((item[k] for k in ("dur", "duration", "durationSec")
+                                 if item.get(k) is not None), None)
+                if duration is None:
+                    continue
+                end = start + float(duration)
+        except (TypeError, ValueError, OverflowError):
             continue
-        end = start + max(duration, 0.0)
-        if end <= start:
+        if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
             continue
         segments.append({"start": start, "end": end, "text": text})
 
