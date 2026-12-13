@@ -14,6 +14,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
           dotnet tool install --tool-path "$RUNNER_TEMP/bbtools" BBDown --version 1.6.3
           echo "$RUNNER_TEMP/bbtools" >> "$GITHUB_PATH"
       - name: Compare public metadata only
@@ -31,6 +32,7 @@ jobs:
                       p=subprocess.run(['BBDown',f'https://www.bilibili.com/video/{bvid}/','--only-show-info'],cwd=d,capture_output=True,text=True,timeout=65)
                       output=p.stdout+p.stderr
                       rec=dict(label=label,exit=p.returncode,category=failure_reason(classify_bbdown(output)) if p.returncode else 'metadata_returned',
+                          runtimeHint=bool(re.search(r'ffmpeg|FFmpeg|\.NET|runtime|hostfxr',output)),
                           videoFormats=bool(re.search(r'共计[1-9]\d*条视频流',output)),audioFormats=bool(re.search(r'共计[1-9]\d*条音频流',output)))
                   except subprocess.TimeoutExpired:
                       rec=dict(label=label,category='metadata_timeout')
