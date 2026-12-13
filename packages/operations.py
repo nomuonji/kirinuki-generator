@@ -311,3 +311,18 @@ def clips_needed_for_source(
     if deficit <= 0:
         return 0
     return max(1, min(per_source_cap, deficit))
+
+
+def refill_result(initial_files: list[dict], final_files: list[dict], final_stock: float, reorder: int, delivered: int, attempts: int) -> dict:
+    """Physical inventory or positive delivery receipt, not child process exit, proves progress."""
+    initial_ids={str(x["id"]) for x in initial_files if x.get("id")}
+    final_ids={str(x["id"]) for x in final_files if x.get("id")}
+    added=len(final_ids-initial_ids)
+    if final_stock<=0:
+        status="stock_empty"
+    elif final_stock<reorder and added==0 and delivered<=0:
+        status="refill_no_progress"
+    else:
+        status="replenished" if added or delivered>0 else "stock_sufficient"
+    return dict(status=status,attempts=attempts,newStockFiles=added,confirmedDelivered=delivered,
+                finalStockFiles=len(final_files),effectiveStock=round(final_stock,3))
