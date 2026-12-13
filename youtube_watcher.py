@@ -19,7 +19,9 @@ from packages.operations import (
     estimate_drive_clip_stock,
     parse_timestamp,
     rank_source_candidates,
+    refill_result,
 )
+from packages.source_failure import PERMANENT_SOURCE, stop_provider
 from packages.shared.gdrive import (
     delete_file,
     download_file_bytes,
@@ -37,7 +39,7 @@ RETRY_BACKOFF_HOURS = (6, 24, 72)
 
 # A missing transcript may be a temporary provider/caption failure, so it is no longer
 # permanent on the first miss. These reasons genuinely do not improve by retrying.
-PERMANENT_FAILURE_REASONS = {"duration_too_short", "geo_restricted", "video_unavailable"}
+PERMANENT_FAILURE_REASONS = {"duration_too_short", "geo_restricted", "video_unavailable"} | PERMANENT_SOURCE
 STALE_FAILURE_DAYS = 30
 
 
@@ -690,8 +692,15 @@ def main():
 
     attempts = 0
     completed_sources = 0
+    confirmed_delivered = 0
+    blocked_providers = set()
+    transport_failures = {}
     completed_episodes = set()
     for candidate in ranked_candidates:
+        provider = candidate.get("sourcePlatform") or "youtube"
+        if provider in blocked_providers:
+            print(f"Skipping provider {provider}: upstream failure circuit open.")
+            continue
         episode = candidate.get("episodeKey")
         if episode and episode in completed_episodes:
             continue
@@ -838,6 +847,11 @@ def main():
             if episode and (int(state_snapshot.get("uploadedClips") or 0) > 0 or any(x.get("uploaded") or x.get("driveVideoId") for x in (state_snapshot.get("clips") or {}).values())):
                 completed_episodes.add(episode)
             failure_reason = state_snapshot.get("failureReason") if state_snapshot else "pipeline"
+            if provider=="bilibili":
+                transport_failures[provider]=transport_failures.get(provider,0)+1 if failure_reason=="bilibili_transport" else 0
+                if stop_provider(failure_reason,transport_failures[provider]):
+                    blocked_providers.add(provider)
+                    print("SOURCE_PROVIDER_BLOCKED",provider,failure_reason,flush=True)
             partial_count = max(int(state_snapshot.get("uploadedClips") or 0), sum(bool(x.get("uploaded") or x.get("driveVideoId")) for x in (state_snapshot.get("clips") or {}).values()))
             processed_entries, processed_file_id = record_processed_entry(
                 drive_service,
@@ -884,6 +898,15 @@ def main():
             or refreshed_state.get("totalClips")
             or 0
         )
+        if uploaded_count<=0:
+            # Missing/zero delivery receipt must not mark a source completed.
+            processed_entries, processed_file_id = record_processed_entry(
+                drive_service, folder_id, processed_entries, processed_file_id,
+                video_id,title,"failed","no_delivery_receipt",metadata=selection_metadata(candidate,0))
+            print("Source returned success without a positive delivery receipt.")
+            continue
+        confirmed_delivered += uploaded_count
+        transport_failures[provider]=0
         print(f"Completed source with {uploaded_count} uploaded clip(s).")
 
         processed_entries, processed_file_id = record_processed_entry(
@@ -915,11 +938,14 @@ def main():
             f"{config.target_stock_clips} clips."
         )
 
-    final_stock = estimate_drive_clip_stock(
-        list_clip_files(drive_service, folder_id),
-        posts_per_day=config.posts_per_day,
-    )
+    final_files=list_clip_files(drive_service, folder_id)
+    final_stock = estimate_drive_clip_stock(final_files, posts_per_day=config.posts_per_day)
     print(f"Final effective posting stock: {final_stock:.1f} clips.")
+    outcome=refill_result(clip_files,final_files,final_stock,config.reorder_stock_clips,confirmed_delivered,attempts)
+    outcome["blockedProviders"]=sorted(blocked_providers)
+    print("KIRINUKI_REFILL_RESULT",json.dumps(outcome,ensure_ascii=False),flush=True)
+    if outcome["status"] in {"stock_empty","refill_no_progress"}:
+        raise SystemExit("Stock replenishment failed: "+outcome["status"])
 
 
 if __name__ == "__main__":

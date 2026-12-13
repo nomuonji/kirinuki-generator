@@ -13,6 +13,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
+
+from packages.source_failure import EXIT_REASONS, classify_bbdown
 from pathlib import Path
 
 BVID = re.compile(r"BV[A-Za-z0-9]{10}")
@@ -89,18 +92,40 @@ def video_duration(path: Path) -> float:
     return duration
 
 
+class SourceFailure(RuntimeError):
+    def __init__(self, code: int):
+        self.code=code
+        super().__init__(EXIT_REASONS[code])
+
 def _run_bbdown(url: str, page: int, directory: Path, options: list[str], timeout: int) -> None:
     exe = shutil.which("BBDown")
     if not exe:
-        raise RuntimeError("Install BBDown 1.6.3 and ensure it is on PATH")
+        raise SourceFailure(23)
     command = [exe, url, "--select-page", str(page), *options]
     # Never echo the downloader's raw logs: these can contain signed media URLs
     # or untrusted video titles. Validate actual files even when its exit code is 0.
+    started=time.monotonic()
     with tempfile.TemporaryFile() as log:
-        result = subprocess.run(command, cwd=directory, stdin=subprocess.DEVNULL,
-                                stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
-    if result.returncode:
-        raise RuntimeError(f"BBDown failed (exit {result.returncode})")
+        expired=False
+        try:
+            result = subprocess.run(command, cwd=directory, stdin=subprocess.DEVNULL,
+                                    stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+            exit_code=result.returncode
+        except subprocess.TimeoutExpired:
+            expired=True
+            exit_code=-1
+        if exit_code:
+            # Inspect bounded beginning and end; emit only an allowlisted category.
+            # Never forward raw exception text, tokens, signed URLs or source titles.
+            log.seek(0,2)
+            size=log.tell()
+            log.seek(0)
+            first=log.read(65536)
+            log.seek(max(0,size-65536))
+            last=log.read(65536)
+            code=classify_bbdown((first+b"\n"+last).decode("utf-8",errors="replace"),timed_out=expired)
+            print(f"BILIBILI_DOWNLOAD_FAILURE category={EXIT_REASONS[code]} exit={exit_code} elapsed={time.monotonic()-started:.1f}s",flush=True)
+            raise SourceFailure(code)
 
 
 def download_video(bvid: str, page: int, output: Path, expected_mid: str = '') -> float:
@@ -118,10 +143,13 @@ def download_video(bvid: str, page: int, output: Path, expected_mid: str = '') -
         _run_bbdown(url, page, directory, options, 2400)
         media = list(directory.rglob("*.mp4"))
         if expected_mid and (len(media) != 1 or media[0].stem.split("_",1)[0] != expected_mid):
-            raise RuntimeError("Bilibili uploader MID does not match the approved source")
+            raise SourceFailure(25)
         if len(media) != 1:
-            raise RuntimeError(f"Expected one MP4 for the selected part, found {len(media)}")
-        duration = video_duration(media[0])
+            raise SourceFailure(25)
+        try:
+            duration = video_duration(media[0])
+        except (ValueError, OSError, subprocess.SubprocessError, KeyError):
+            raise SourceFailure(25) from None
         size = media[0].stat().st_size
         media[0].replace(output)
     print(f"BILIBILI_VIDEO bytes={size} duration={duration:.3f}")
@@ -227,4 +255,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SourceFailure as exc:
+        print("BILIBILI_SOURCE_FAILED",EXIT_REASONS[exc.code],flush=True)
+        raise SystemExit(exc.code) from None

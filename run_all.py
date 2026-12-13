@@ -932,7 +932,10 @@ def main():
                 run_command(cmd_download, "Downloading Source Video", timeout=STAGE_TIMEOUTS["download"])
             except subprocess.CalledProcessError as exc:
                 state["status"] = "failed"
-                if exc.returncode == 3:
+                if args.source_platform == "bilibili":
+                    from packages.source_failure import failure_reason
+                    state["failureReason"] = failure_reason(exc.returncode)
+                elif exc.returncode == 3:
                     state["failureReason"] = "geo_restricted"
                 elif exc.returncode == 4:
                     state["failureReason"] = "youtube_auth"
@@ -959,7 +962,10 @@ def main():
                     run_command(cmd_download, "Re-downloading Source Video", timeout=STAGE_TIMEOUTS["download"])
                 except subprocess.CalledProcessError as exc:
                     state["status"] = "failed"
-                    if exc.returncode == 3:
+                    if args.source_platform == "bilibili":
+                        from packages.source_failure import failure_reason
+                        state["failureReason"] = failure_reason(exc.returncode)
+                    elif exc.returncode == 3:
                         state["failureReason"] = "geo_restricted"
                     elif exc.returncode == 4:
                         state["failureReason"] = "youtube_auth"

@@ -7,6 +7,7 @@ from packages.operations import (
     estimate_drive_clip_stock,
     estimate_effective_stock,
     rank_source_candidates,
+    refill_result,
 )
 
 
@@ -97,6 +98,15 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(clips_needed_for_source(2, 14, 6), 6)
         self.assertEqual(clips_needed_for_source(10, 14, 6), 4)
         self.assertEqual(clips_needed_for_source(14, 14, 6), 0)
+
+    def test_refill_cannot_succeed_when_stock_empty(self):
+        r=refill_result([],[],0,6,0,4)
+        self.assertEqual(r["status"],"stock_empty")
+        self.assertEqual(r["attempts"],4)
+        self.assertEqual(refill_result([{"id":"old"}],[{"id":"old"}],1,6,0,3)["status"],"refill_no_progress")
+        self.assertEqual(refill_result([], [{"id":"new"}],.95,6,1,1)["status"],"replenished")
+        self.assertEqual(refill_result([{"id":"old"}],[{"id":"old"}],6,6,0,0)["status"],"stock_sufficient")
+        self.assertEqual(refill_result([],[],0,6,1,1)["status"],"stock_empty")
 
     def test_default_stock_targets(self):
         config = OperationsConfig()
