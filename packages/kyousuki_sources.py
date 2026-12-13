@@ -16,7 +16,7 @@ FULL_EP = re.compile(r"(?:篇|编|編)\s*[\]】）)]?\s*(?:第\s*)?(?:EP\s*|#\s*
 EXTRAS = re.compile(r"预告|予告|片段|切り抜き|花絮|反应|reaction|直播|shorts?|part\s*\d|分割|番外|合集|合集",re.I)
 YEAR = re.compile(r"20[2-3]\d")
 SEASON = re.compile(r"([\w\u3400-\u9fff\u3040-\u30ff]{2,18}?)(?:篇|编|編)")
-ALIASES={"韩国水原":"スウォン","水原":"スウォン","スウォン":"スウォン","仁川":"仁川","インチョン":"仁川","马克坦岛":"マクタン","马克坦":"マクタン","マクタン":"マクタン"}
+ALIASES={"韩国水原":"スウォン","水原":"スウォン","スウォン":"スウォン","仁川":"仁川","インチョン":"仁川","马克坦岛":"マクタン","马克坦":"マクタン","マクタン":"マクタン","台湾省高雄":"タカオ","台湾高雄":"タカオ","高雄":"タカオ","タカオ":"タカオ"}
 NUM=dict(zip("一二三四五六七八九十", range(1,11)))
 
 
@@ -30,7 +30,7 @@ def load_registry():
             config["approvedSources"]=entries
         except (ValueError,TypeError):
             config["approvedSources"]=[]
-            print("KYOUSUKI_APPROVALS_INVALID: production disabled")
+            print("KYOUSUKI_APPROVALS_INVALID: optional provenance ignored; catalog selection unchanged")
     return config
 
 
@@ -194,13 +194,17 @@ def approved_candidates(discovery, processed_entries, folder, now=None, reg=None
 
 
 
-def catalog_stock_candidates(discovery, processed_entries, reg=None, now=None, max_age_days=90):
+def catalog_stock_candidates(discovery, processed_entries, reg=None, now=None, max_age_days=90, diagnostics=None):
     """Select canonical episode-bound catalog rows; source/visual QA runs later.
 
     Source identity, exact episode key and original provenance are mandatory.
     Administrative processing/permission booleans are not selection gates.
     """
+    def reject(row, reason):
+        if diagnostics is not None:
+            diagnostics.append({"bvid": row.get("bvid"), "episodeKey": row.get("episodeKey"), "decision": reason})
     if discovery.get("status") != "ok" or discovery.get("discoveryMode") != "public_catalog":
+        reject({}, "catalog_unavailable")
         return []
     reg = reg or load_registry()
     now = now or datetime.now(timezone.utc)
@@ -209,53 +213,58 @@ def catalog_stock_candidates(discovery, processed_entries, reg=None, now=None, m
     for group in discovery.get("episodeGroups", {}).values():
         for row in group:
             if row.get("metadataProvider") != "uapipro" or row.get("identityStatus") != "catalog_account_binding":
-                continue
+                reject(row, "invalid_catalog_binding"); continue
             account = next((a for a in reg["accounts"] if a.get("mid") and str(a["mid"]) == row.get("mid") and a["name"] == row.get("author")), None)
             if not account:
-                continue
+                reject(row, "unknown_account"); continue
             try:
                 posted = datetime.fromisoformat(row["publishedAt"].replace("Z","+00:00"))
                 age = (now-posted).total_seconds()/86400
                 title = row["title"]
                 duration = row["durationSeconds"]
-                if not 0 <= age <= max_age_days or not FULL_EP.search(title) or EXTRAS.search(title):
-                    continue
+                if not 0 <= age <= max_age_days:
+                    reject(row, "outside_age_window"); continue
+                if not FULL_EP.search(title) or EXTRAS.search(title):
+                    reject(row, "not_full_episode"); continue
                 if not re.search(r"今天喜欢上你了|今天喜欢你了|今喜|今日好き", title):
-                    continue
+                    reject(row, "not_programme"); continue
                 item = normalize({"bvid":row["bvid"],"author":account["name"],"mid":str(account["mid"]),
                     "title":title,"duration":duration,"pubdate":int(posted.timestamp())},account,now)
             except (KeyError,ValueError,TypeError,OverflowError):
-                continue
+                reject(row, "invalid_metadata"); continue
             if not item:
-                continue
+                reject(row, "normalization_rejected"); continue
             sid = f'bilibili_{item["bvid"]}_p1_auto'
             ep = item["episodeKey"]
             # Source discovery cannot possess media frames yet. Source frame QA
             # is performed after media acquisition, not used as a metadata gate.
             # Unresolved official episode identities must never be pooled.
-            if not ep: continue
+            if not ep:
+                reject(row, "unresolved_episode_identity"); continue
             visual_rank, visual_state = visual_inspection(item["bvid"], ep, reg)
-            if visual_state == "rejected": continue
+            if visual_state == "rejected":
+                reject(row, "documented_visual_rejection"); continue
             if visual_rank is None: visual_rank = 2
             # Unknown season aliases still dedupe by exact BV; don't invent official EP identity.
             related = [e for e in processed_entries if e.get("videoId")==sid or (ep and e.get("episodeKey")==ep)]
             if any(e.get("status")=="completed" or (e.get("videoId")!=sid and int(e.get("uploadedClips") or 0)>0) for e in related):
-                continue
+                reject({**row,"episodeKey":ep}, "completed_or_partial_episode"); continue
             prior = byid.get(sid,{})
             if int(prior.get("attempts") or 0)>=3:
-                continue
+                reject({**row,"episodeKey":ep}, "attempt_limit"); continue
             if prior.get("processedAt"):
                 try:
                     if (now-datetime.fromisoformat(prior["processedAt"].replace("Z","+00:00"))).total_seconds()<21600:
-                        continue
+                        reject({**row,"episodeKey":ep}, "retry_cooldown"); continue
                 except (ValueError,TypeError):
-                    continue
+                    reject({**row,"episodeKey":ep}, "invalid_retry_timestamp"); continue
             rows[sid] = {"videoId":sid,"sourcePlatform":"bilibili","bvid":item["bvid"],"page":1,
                 "mid":item["mid"],"author":item["author"],"episodeKey":ep,"title":title,
                 "publishedAt":item["publishedAt"],"ageHours":age*24,"durationSeconds":duration,
                 "selectionScore":0.82 if age<=1 else 0.65,"viewsPerHour":0.0,"views":0,"likes":0,"comments":0,
                 "priority":account["priority"],"selectionMode":"catalog",
                 "visualQaRank":visual_rank,"visualQaStatus":visual_state}
+            reject({**row,"episodeKey":ep}, "eligible")
     groups = {}
     for row in rows.values():
         groups.setdefault(row["episodeKey"], []).append(row)
@@ -396,7 +405,7 @@ def catalog_discovery(reg, now, index_path=None, fetch=public_catalog):
         "autoAcquisitionAuthorized": bool(approval_records(reg))}
     report.update({"discoveryMode": "public_catalog", "status": "degraded",
                    "episodeGroups": {}, "candidateCount": 0,
-                   "reason": "Catalog metadata is not authorization; source grants and frame QA are required."})
+                   "reason": "Public catalog identity selects stock candidates without per-BV provenance records; media QA follows acquisition. Discovery does not establish publication rights."})
     found = {}
     successful = 0
     for account in sorted(reg["accounts"], key=lambda a: a["priority"]):

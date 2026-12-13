@@ -645,8 +645,10 @@ def main():
         ranked_candidates = [c for c in ranked_candidates if c.get("episodeKey") not in blocked_episodes]
         alternatives = approved_candidates(pool_report, processed_entries, folder_id, reg=registry,
             max_age_days=config.fallback_max_source_age_days)
+        catalog_decisions = []
         catalog = catalog_stock_candidates(pool_report, processed_entries, registry,
-            max_age_days=config.fallback_max_source_age_days)
+            max_age_days=config.fallback_max_source_age_days, diagnostics=catalog_decisions)
+        pool_report["catalogSelectionDecisions"] = catalog_decisions
         # Explicit legacy records remain optional provenance, not a prerequisite.
         used = {c["videoId"] for c in alternatives}
         ranked_candidates.extend(c for c in catalog if c["videoId"] not in used)

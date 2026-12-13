@@ -111,6 +111,24 @@ class SourcePoolTest(unittest.TestCase):
         self.assertEqual(report["diagnostics"][-1]["httpStatus"],429)
 
 
+    def test_takao_aliases_and_actual_selection_reasons(self):
+        cfg=copy.deepcopy(BASE)
+        cfg["accounts"]=[{"name":"黑田凖一","priority":1,"mid":"123"}]
+        now=datetime(2026,12,13,4,30,tzinfo=timezone.utc)
+        raw=[{"bvid":"BV1xUpd64E3S","title":"今天喜欢上你了2026 台湾省高雄篇 #5：其实，我现在就好想立刻见到你，可我们却没法相见。","duration":3144,"publish_time":int(datetime(2026,10,12,13,19,45,tzinfo=timezone.utc).timestamp()),"state":0,"is_ugc_pay":0},
+             {"bvid":"BV11GsK6RE2u","title":"今天喜欢上你了2026 韩国水原篇 #5：最终回的告白。","duration":3144,"publish_time":int(datetime(2026,11,16,14,13,19,tzinfo=timezone.utc).timestamp()),"state":0,"is_ugc_pay":0}]
+        report=catalog_discovery(cfg,now,fetch=lambda mid:(raw,5))
+        self.assertEqual(episode_key(raw[0]["title"]),"2026:タカオ:5")
+        self.assertEqual(episode_key("今日好き2026 タカオ編 #5"),"2026:タカオ:5")
+        audit=[]
+        rows=catalog_stock_candidates(report,[{"videoId":"bilibili_BV11GsK6RE2u_p1_auto","status":"completed","episodeKey":"2026:スウォン:5"}],cfg,now,diagnostics=audit)
+        self.assertEqual([x["episodeKey"] for x in rows],["2026:タカオ:5"])
+        self.assertEqual({x["decision"] for x in audit},{"eligible","completed_or_partial_episode"})
+        self.assertFalse(report["autoAcquisitionAuthorized"])
+        exhausted=[]
+        self.assertEqual(catalog_stock_candidates(report,[{"videoId":x["videoId"],"status":"failed","attempts":3} for x in catalog_stock_candidates(report,[],cfg,now)],cfg,now,diagnostics=exhausted),[])
+        self.assertEqual({x["decision"] for x in exhausted},{"attempt_limit"})
+
     def test_catalog_selection_does_not_require_rights_approval(self):
         cfg=copy.deepcopy(BASE)
         row={"bvid":A,"title":"今天喜欢上你了2026 韩国水原篇 #5","duration":3144,
