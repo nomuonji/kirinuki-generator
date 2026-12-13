@@ -3,10 +3,17 @@ on:
   pull_request:
     paths:
       - 'packages/pekora_edit_pack.py'
+      - 'packages/semantic_edit_patterns.py'
+      - 'configs/semantic_edit_patterns.json'
+      - 'tests/test_semantic_edit_patterns.py'
       - 'apps/cli/render_clips.py'
       - 'run_all.py'
       - 'apps/remotion/src/design/reference/**'
       - 'tests/test_pekora_edit_pack.py'
+      - 'packages/review_audio.py'
+      - 'tests/test_review_audio.py'
+      - 'packages/quality_gate.py'
+      - 'tests/test_quality_gate.py'
       - '.github/workflows/pekora-primary-check.yml'
 permissions:
   contents: read
@@ -23,6 +30,8 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest discover -s tests -p test_pekora_edit_pack.py
+      - run: python -m unittest discover -s tests -p test_review_audio.py
+      - run: python -m unittest discover -s tests -p test_semantic_edit_patterns.py
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: pip install 'opencv-python-headless>=4.10,<5'
       - run: npm ci
@@ -30,14 +39,26 @@ jobs:
         run: |
           mkdir -p apps/remotion/public/pack-check
           ffmpeg -v error -f lavfi -i 'testsrc2=size=640x360:rate=30' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac apps/remotion/public/pack-check/source.mp4
+          ffmpeg -v error -f lavfi -i 'sine=frequency=880:sample_rate=44100' -t 4 apps/remotion/public/pack-check/tone.wav
           python - <<'PY'
           from packages.pekora_edit_pack import prepare
           import json
           from pathlib import Path
           props=dict(videoFileName='pack-check/source.mp4',durationInFrames=120,topRichText='会話の**転機**',bottomRichText='気持ちを伝える',subtitleTimeline=[dict(startFrame=0,endFrame=60,text='本当に好き'),dict(startFrame=60,endFrame=120,text='ありがとう')],reactionTimeline=[dict(startFrame=75,durationInFrames=30,text='会話が変わる',emotion='editorial')])
-          result=prepare(props,'apps/remotion/public/pack-check/source.mp4',[dict(index=0,quote='本当に好き',ink='purple',bloom=True,effect='hearts')])
+          result=prepare(props,'apps/remotion/public/pack-check/source.mp4',dict(pattern='affection',beats=[dict(role='affection',index=0,quote='本当に好き'),dict(role='response',index=1,quote='ありがとう')],evidenceFlags=[]))
+          assert result['editPackAudit']['semanticPlan']['pattern']=='affection'
+          assert result['captions'][0]['ink']=='pink'
           result['translationNotice']=True
           assert not result['faceCrops']
+          assert result['sourceVolume']==1 and result['audio']==[]
+          # Explicit synthetic fixture: simulate a confirmed crop and an added tone.
+          # Production remains source-only. A gap in captions lets ducking be measured.
+          simulated=dict(startFrame=0,endFrame=120,rect=dict(x=.25,y=.20,w=.50,h=.57))
+          result=prepare(props,'apps/remotion/public/pack-check/source.mp4',dict(pattern='affection',beats=[dict(role='affection',index=0,quote='本当に好き'),dict(role='response',index=1,quote='ありがとう')],evidenceFlags=[]),crops=[simulated])
+          assert result['faceCrops']==[simulated]
+          result['translationNotice']=True
+          result['captions'][0]['endFrame']=30
+          result['audio']=[dict(startFrame=0,endFrame=120,file='pack-check/tone.wav',volume=.10,duckWithCaptions=True)]
           Path('apps/remotion/pack-check.json').write_text(json.dumps(result,ensure_ascii=False))
           PY
       - name: Render the same composition used by production
@@ -52,6 +73,16 @@ jobs:
           d=json.load(open('pack-review/probe.json'))
           assert any(s.get('width')==540 and s.get('height')==960 for s in d['streams'])
           assert sum(s['codec_type']=='audio' for s in d['streams'])==1
+          import math, struct, subprocess
+          pcm=subprocess.check_output(['ffmpeg','-v','error','-i','pack-review/motion.mp4','-ac','1','-ar','16000','-f','s16le','-'])
+          samples=struct.unpack('<'+'h'*(len(pcm)//2),pcm)
+          def tone(start,end,f):
+              x=samples[int(start*16000):int(end*16000)]
+              return 2*math.hypot(sum(v*math.cos(2*math.pi*f*i/16000) for i,v in enumerate(x)),sum(v*math.sin(2*math.pi*f*i/16000) for i,v in enumerate(x)))/len(x)
+          speech=tone(.3,.8,440); gap=tone(1.35,1.65,440)
+          low=tone(.3,.8,880); high=tone(1.35,1.65,880)
+          print('original tone speech/gap',speech,gap,'added tone duck/un-duck',low,high)
+          assert .85<speech/gap<1.15 and high>low*2 and low>2
           PY
       - uses: actions/upload-artifact@v4
         with:

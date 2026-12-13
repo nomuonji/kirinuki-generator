@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {bloomAlpha,bloomBlur,bloomState,heartMotion,sparkleMotion,HEART_TICKS,HEART_TRACKS,STAR_TRACKS,GLOOM_BASE,GLOOM_LINES,GLOOM_LINE_ENVELOPE} from "../src/design/reference/motion-data.ts";
-import {GEOMETRY,HEADER,captionSize,captionMotion,COMMENT_BOX,active,cropGeometry,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
+import {GEOMETRY,HEADER,captionSize,captionMotion,COMMENT_BOX,active,cropGeometry,humanCropGeometry,captionDuck,safeAsset,validateTrack,validRect} from "../src/design/reference/model.ts";
 const full={x:0,y:0,w:1,h:1};
 assert.deepEqual(cropGeometry(16/9,full,{x:0,y:243,w:720,h:405}),{w:720,h:405,left:0,top:0});
 for(const profile of ["dense"] as const){
@@ -32,3 +32,23 @@ assert.deepEqual(heartMotion(4),heartMotion(6));assert.notDeepEqual(heartMotion(
 assert.ok(STAR_TRACKS.every(s=>s[2].length===24));assert.equal(sparkleMotion(0).find(s=>s.id===0)?.w,80);assert.equal(sparkleMotion(13).find(s=>s.id===2)?.w,44);assert.equal(sparkleMotion(24).length,0);assert.equal(COMMENT_BOX.y,198);
 
 assert.equal(GLOOM_LINES.length,38);assert.equal(GLOOM_BASE[1][1],.56);assert.equal(GLOOM_BASE.at(-1)?.[1],0);assert.ok(GLOOM_LINES.every(([x,w,end,a])=>x>=0&&x+w<=720&&end<=818&&a>0&&a<=1));assert.equal(GLOOM_LINE_ENVELOPE[3][1],.862);assert.notEqual(GLOOM_LINES[0][2],GLOOM_LINES[2][2]);
+
+const dest=GEOMETRY.dense.face;
+const stable={startFrame:12,endFrame:72,rect:{x:.28,y:.2,w:.43,h:.49}};
+const base=humanCropGeometry(16/9,dest,undefined,12);
+assert.deepEqual(humanCropGeometry(16/9,dest,stable,12),base);
+assert.deepEqual(humanCropGeometry(16/9,dest,stable,71),base);
+assert.deepEqual(humanCropGeometry(16/9,dest,{...stable,endFrame:28},20),base);
+const peak=humanCropGeometry(16/9,dest,stable,35);
+assert.ok(peak.w>base.w);
+for(let f=13;f<24;f++) {
+ const a=humanCropGeometry(16/9,dest,stable,f-1),b=humanCropGeometry(16/9,dest,stable,f);
+ assert.ok(b.w>=a.w&&Math.abs(b.w/b.h-16/9)<1e-8);
+ assert.ok(b.w-a.w<(peak.w-base.w)*.2);
+}
+const speech=[{startFrame:20,endFrame:40}];
+assert.equal(captionDuck(0,speech,.1),.1);
+assert.ok(Math.abs(captionDuck(25,speech,.1)-.028)<1e-8);
+assert.ok(captionDuck(17,speech,.1)>.028&&captionDuck(17,speech,.1)<.1);
+assert.equal(captionDuck(49,speech,.1),.1);
+console.log("Stable crop easing and speech-proxy audio duck regression passed");

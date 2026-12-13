@@ -323,3 +323,6 @@ https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies
 - `3`: runner の国/IPによる地域制限
 - `4`: YouTube が有効な認証を要求している（cookie失効、bot判定など）
 - その他: extractor / network / fallback の通常エラー
+
+## 長編・ショートの制作知見を切り抜きへ転用
+[切り抜き編集の共通メソッド](docs/cross-format-editing.md) を参照。原音単独での理解、既存 primary の安全なズームと字幕、公式素材による任意のBGM試作を統合。既存の自動投稿・在庫運用は変更しない。

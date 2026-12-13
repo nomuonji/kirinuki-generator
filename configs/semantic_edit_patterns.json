@@ -1,0 +1,166 @@
+{
+  "version": "semantic-edit-v1",
+  "limits": {
+    "maxAccents": 4,
+    "maxEffects": 2
+  },
+  "patterns": {
+    "neutral": {
+      "description": "文脈が不明・穏やかな会話。通常字幕、全景。",
+      "roles": [],
+      "focus": []
+    },
+    "question_answer": {
+      "description": "具体的な問いから答え・理由へ",
+      "roles": [
+        "question",
+        "answer",
+        "reason"
+      ],
+      "focus": [
+        "answer"
+      ]
+    },
+    "reveal": {
+      "description": "前振りから明示的な事実・意外な結果へ",
+      "roles": [
+        "setup",
+        "reveal",
+        "reaction"
+      ],
+      "focus": [
+        "reveal"
+      ]
+    },
+    "rebuttal": {
+      "description": "実際の異なる主張から根拠・返答へ",
+      "roles": [
+        "claim",
+        "counter",
+        "reason"
+      ],
+      "focus": [
+        "counter"
+      ]
+    },
+    "affection": {
+      "description": "明示的な好意の表明と相手の返答。内心の推定不可",
+      "roles": [
+        "affection",
+        "response"
+      ],
+      "focus": [
+        "affection",
+        "response"
+      ]
+    },
+    "setback": {
+      "description": "明示的な失敗・残念な結果とその応答",
+      "roles": [
+        "setup",
+        "setback",
+        "response"
+      ],
+      "focus": [
+        "setback"
+      ]
+    },
+    "comic_payoff": {
+      "description": "明確な前振りと笑える実発言・オチ",
+      "roles": [
+        "setup",
+        "punchline",
+        "reaction"
+      ],
+      "focus": [
+        "punchline"
+      ]
+    },
+    "insight": {
+      "description": "問題・根拠・具体的な結論",
+      "roles": [
+        "question",
+        "reason",
+        "conclusion"
+      ],
+      "focus": [
+        "conclusion"
+      ]
+    }
+  },
+  "roles": {
+    "question": {
+      "ink": "purple",
+      "motion": "bloom"
+    },
+    "answer": {
+      "ink": "gold",
+      "motion": "hold"
+    },
+    "reason": {
+      "ink": "normal",
+      "motion": "hold"
+    },
+    "setup": {
+      "ink": "normal",
+      "motion": "hold"
+    },
+    "reveal": {
+      "ink": "yellow",
+      "motion": "bloom"
+    },
+    "reaction": {
+      "ink": "normal",
+      "motion": "hold"
+    },
+    "claim": {
+      "ink": "normal",
+      "motion": "hold"
+    },
+    "counter": {
+      "ink": "red",
+      "motion": "hold"
+    },
+    "affection": {
+      "ink": "pink",
+      "motion": "hold"
+    },
+    "response": {
+      "ink": "normal",
+      "motion": "hold"
+    },
+    "setback": {
+      "ink": "anxious",
+      "motion": "hold"
+    },
+    "punchline": {
+      "ink": "red",
+      "motion": "hold"
+    },
+    "conclusion": {
+      "ink": "gold",
+      "motion": "hold"
+    }
+  },
+  "effectRules": {
+    "affection": {
+      "role": "response",
+      "kind": "hearts",
+      "requires": "explicit_mutual_affection",
+      "frames": 30
+    },
+    "reveal": {
+      "role": "reveal",
+      "kind": "sparkles",
+      "requires": "explicit_happy_reveal",
+      "frames": 24
+    },
+    "setback": {
+      "role": "setback",
+      "kind": "gloom",
+      "requires": "explicit_setback",
+      "frames": 108
+    }
+  },
+  "audioPolicy": "source-only; additional track requires verified source music and rights; never LLM-controlled file path or gain"
+}

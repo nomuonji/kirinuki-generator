@@ -2,7 +2,7 @@ import React from "react";
 import {AbsoluteFill,Audio,OffthreadVideo,Sequence,staticFile,useCurrentFrame} from "remotion";
 import {z} from "zod";
 import {FONT,useFontsReady} from "../shared";
-import {GEOMETRY,INKS,HEADER,PURPLE_GRADIENT,headerSize,captionSize,captionMotion,COMMENT_BOX,active,cropGeometry,validateTrack,validRect,safeAsset} from "./model";
+import {GEOMETRY,INKS,HEADER,PURPLE_GRADIENT,headerSize,captionSize,captionMotion,COMMENT_BOX,active,cropGeometry,humanCropGeometry,captionDuck,validateTrack,validRect,safeAsset} from "./model";
 import type {Rect,Ink} from "./model";
 import {bloomState,heartMotion,sparkleMotion,GLOOM_BASE,GLOOM_LINES,GLOOM_LINE_ENVELOPE} from "./motion-data";
 import type {BloomProfile} from "./motion-data";
@@ -12,11 +12,11 @@ const inks=["normal","cyan","blue","red","gold","yellow","purple","muted","pink"
 const captionSchema=z.object({...track,text:z.string(),ink:z.enum(inks),motion:z.enum(["hold","bloom"]).optional(),bloomProfile:z.enum(["purpleA","purpleB","yellow"]).optional(),size:z.number().min(18).max(110).optional(),y:z.number().min(0).max(1280).optional()});
 export const referenceEditSchema=z.object({
  videoFileName:z.string(),sourceAspect:z.number().positive(),durationInFrames:z.number().int().positive(),
- profile:z.literal("dense").default("dense"),layoutMode:z.enum(["reference","human"]).optional(),translationNotice:z.boolean().optional(),title:z.array(z.array(z.object({text:z.string().min(1),color:z.enum(["yellow","white","red"])})).min(1)).length(2),
+ profile:z.literal("dense").default("dense"),layoutMode:z.enum(["reference","human"]).optional(),smoothHumanCrop:z.boolean().optional(),translationNotice:z.boolean().optional(),title:z.array(z.array(z.object({text:z.string().min(1),color:z.enum(["yellow","white","red"])})).min(1)).length(2),
  gameCrop:rect,faceCrop:rect,gameCrops:z.array(z.object({...track,rect})).default([]),faceCrops:z.array(z.object({...track,rect})).default([]),
  captions:z.array(captionSchema),overlayCaptions:z.array(captionSchema).optional(),
  effects:z.array(z.object({...track,kind:z.enum(["gloom","hearts","sparkles","comment"]),text:z.string().optional()})).default([]),
- audio:z.array(z.object({...track,file:z.string(),volume:z.number().min(0).max(1)})).default([]),sourceVolume:z.number().min(0).max(1).default(1)
+ audio:z.array(z.object({...track,file:z.string(),volume:z.number().min(0).max(1),duckWithCaptions:z.boolean().optional()})).default([]),sourceVolume:z.number().min(0).max(1).default(1)
 });
 type Props=z.infer<typeof referenceEditSchema>;
 const rounded="'M PLUS Rounded 1c', "+FONT.sans;
@@ -26,6 +26,11 @@ const CropView:React.FC<{src:string;aspect:number;rect:Rect;dest:Rect;muted:bool
  if(contain)return <div style={{...box(dest),background:"#000"}}><OffthreadVideo src={src} muted={muted} volume={volume} style={{width:"100%",height:"100%",objectFit:"contain"}}/></div>;
  const g=cropGeometry(aspect,rect,dest);
  return <div style={box(dest)}><OffthreadVideo src={src} muted={muted} volume={volume} style={{position:"absolute",left:g.left,top:g.top,width:g.w,height:g.h,maxWidth:"none",objectFit:"fill"}}/></div>;
+};
+const HumanCropView:React.FC<{src:string;aspect:number;dest:Rect;track?:{startFrame:number;endFrame:number;rect:Rect}}>=({src,aspect,dest,track})=>{
+ const frame=useCurrentFrame();
+ const g=humanCropGeometry(aspect,dest,track,frame);
+ return <div style={{...box(dest),background:"#000"}}><OffthreadVideo src={src} muted volume={0} style={{position:"absolute",left:g.left,top:g.top,width:g.w,height:g.h,maxWidth:"none",objectFit:"fill"}}/></div>;
 };
 const CaptionInk:React.FC<{text:string;ink:Ink;size:number;bloom?:ReturnType<typeof bloomState>;layer:number}>=({text,ink,size,bloom,layer})=>{
  const c=INKS[ink];const ratio=size/c.size;
@@ -55,7 +60,7 @@ const Header:React.FC<{p:Props}>=({p})=>{
  {p.title.map((row,i)=>{
  const text=row.map(v=>v.text).join("");
  const size=headerSize(text);
- return <div key={i} style={{position:"absolute",top:HEADER.top+i*HEADER.rowHeight,left:i===0?18:0,width:720,height:HEADER.rowHeight,display:"flex",justifyContent:"center",alignItems:"center",whiteSpace:"pre",fontFamily:FONT.dela,fontWeight:400,fontSize:size,lineHeight:1.04,letterSpacing:-1.5}}>
+ return <div key={i} style={{position:"absolute",top:HEADER.top+i*HEADER.rowHeight,left:p.layoutMode==="human"?0:i===0?18:0,width:720,height:HEADER.rowHeight,display:"flex",justifyContent:"center",alignItems:"center",whiteSpace:"pre",fontFamily:FONT.dela,fontWeight:400,fontSize:size,lineHeight:1.04,letterSpacing:-1.5}}>
  <div>{row.map((v,j)=><span key={j} style={{color:HEADER.colors[v.color]}}>{v.text}</span>)}</div>
  </div>;
  })}
@@ -82,12 +87,12 @@ export const ReferenceEdit:React.FC<Props>=(p)=>{
  const drawCaption=(c:NonNullable<typeof cap>,zIndex:number)=>{
  const profile:BloomProfile=c.bloomProfile??(c.ink==="yellow"||c.ink==="gold"?"yellow":"purpleA");
  const bloom=captionMotion(c.ink,c.motion)==="bloom"?bloomState(f-c.startFrame,profile):undefined;
- const size=captionSize(c.text,c.size??INKS[c.ink].size);
- return <div key={zIndex} style={{position:"absolute",left:20,width:680,top:c.y??g.captionY,transform:"translateY(-50%)",transformOrigin:"center",zIndex}}><CaptionInk text={c.text} ink={c.ink} size={size} bloom={bloom} layer={zIndex}/></div>;
+ const size=captionSize(c.text,c.size??INKS[c.ink].size,p.layoutMode==="human"?560:650);
+ return <div key={zIndex} style={{position:"absolute",left:p.layoutMode==="human"?65:20,width:p.layoutMode==="human"?590:680,top:c.y??g.captionY,transform:"translateY(-50%)",transformOrigin:"center",zIndex}}><CaptionInk text={c.text} ink={c.ink} size={size} bloom={bloom} layer={zIndex}/></div>;
  };
  return <AbsoluteFill style={{background:g.background,overflow:"hidden"}}><div style={{position:"absolute",width:720,height:1280,transform:"scale(1.5)",transformOrigin:"top left",overflow:"hidden"}}>
  <CropView src={src} aspect={p.sourceAspect} rect={active(p.gameCrops,f)?.rect??p.gameCrop} dest={g.game} muted={false} volume={p.sourceVolume} contain={p.layoutMode==="human"}/>
- <CropView src={src} aspect={p.sourceAspect} rect={active(p.faceCrops,f)?.rect??p.faceCrop} dest={g.face} muted volume={0} contain={p.layoutMode==="human"&&!active(p.faceCrops,f)}/>
+ {p.layoutMode==="human"&&p.smoothHumanCrop?<HumanCropView src={src} aspect={p.sourceAspect} dest={g.face} track={active(p.faceCrops,f)}/>:<CropView src={src} aspect={p.sourceAspect} rect={active(p.faceCrops,f)?.rect??p.faceCrop} dest={g.face} muted volume={0} contain={p.layoutMode==="human"&&!active(p.faceCrops,f)}/>}
  {eff.some(e=>e.kind==="gloom")&&<Gloom/>}
  <Header p={p}/>
  {p.translationNotice&&<div style={{position:"absolute",top:g.game.y+10,right:24,padding:"5px 12px",background:"#151515",color:"#fff",fontFamily:rounded,fontSize:22,zIndex:6}}>参考翻訳字幕</div>}
@@ -102,6 +107,6 @@ export const ReferenceEdit:React.FC<Props>=(p)=>{
  })}
  {cap&&drawCaption(cap,10)}
  {overlay&&drawCaption(overlay,11)}
- {p.audio.map((a,i)=><Sequence key={i} from={a.startFrame} durationInFrames={a.endFrame-a.startFrame} layout="none"><Audio src={staticFile(safeAsset(a.file))} volume={a.volume}/></Sequence>)}
+ {p.audio.map((a,i)=><Sequence key={i} from={a.startFrame} durationInFrames={a.endFrame-a.startFrame} layout="none"><Audio src={staticFile(safeAsset(a.file))} volume={a.duckWithCaptions?(local)=>captionDuck(local+a.startFrame,[...p.captions,...(p.overlayCaptions??[])],a.volume):a.volume}/></Sequence>)}
  </div></AbsoluteFill>;
 };

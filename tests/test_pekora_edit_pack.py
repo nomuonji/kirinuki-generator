@@ -32,6 +32,9 @@ class PackTests(unittest.TestCase):
         self.assertEqual(x["captions"][0]["text"],"元の台詞")
         self.assertEqual(x["effects"][0]["kind"],"comment")
         self.assertEqual(x["layoutMode"],"human")
+        self.assertTrue(x["smoothHumanCrop"])
+        self.assertEqual(x["audio"],[])
+        self.assertEqual(x["sourceVolume"],1)
         self.assertEqual(x["title"][0][1]["color"],"red")
 
 if __name__=="__main__":unittest.main()
