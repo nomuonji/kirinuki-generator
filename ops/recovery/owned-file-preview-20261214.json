@@ -4,5 +4,7 @@
   "artifact": 16648883658,
   "sha256": "8fe57310acacaf0db202595cfa8efa0e32090bc18a2906283041e88efb1750bc",
   "posting": false,
-  "stock": false
+  "stock": false,
+  "attempt": 2,
+  "correction": "Use actual validated npm workspace installation at repository root; prefix installed no Remotion executable."
 }

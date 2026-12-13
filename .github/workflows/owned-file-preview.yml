@@ -39,8 +39,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y ffmpeg
           python -m pip install --disable-pip-version-check -r requirements.txt 'opencv-python-headless>=4.10,<5'
-          npm ci --prefix apps/remotion
-          (cd apps/remotion && npx remotion browser ensure)
+          npm ci
+          (cd apps/remotion && npx --no-install remotion browser ensure)
       - name: Load exact operator-owned Ganbaru source artifact
         env:
           GH_TOKEN: ${{ github.token }}
