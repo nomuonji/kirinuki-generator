@@ -1,0 +1,10 @@
+{
+  "purpose": "Owner-requested one-source production recovery after semantic editing and catalog fix",
+  "date": "2026-12-13",
+  "previousMain": "33ee2f62976f7e7ff5ae30f54ab443b6d6ce2b7b",
+  "limit": {
+    "sourceVideos": 1,
+    "clipsPerSource": 1
+  },
+  "policy": "Existing production path, source/identity/media checks, deduplication, stock policy and downstream publication gates unchanged; no new publication authorization."
+}
