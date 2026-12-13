@@ -1,0 +1,67 @@
+name: Private source cache round-trip
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/private-source-cache-smoke.yml']
+permissions:
+  contents: read
+concurrency:
+  group: kirinuki-primary
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --disable-pip-version-check google-api-python-client google-auth-httplib2 google-auth-oauthlib python-dotenv
+      - name: Create and verify private cache with synthetic content only
+        env:
+          GDRIVE_PARENT_FOLDER_ID: ${{ secrets.GDRIVE_PARENT_FOLDER_ID }}
+          GDRIVE_CLIENT_SECRET_JSON: ${{ secrets.GDRIVE_CLIENT_SECRET_JSON }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          KIRINUKI_PRIVATE_SOURCE_CACHE_FOLDER_ID: ${{ secrets.KIRINUKI_PRIVATE_SOURCE_CACHE_FOLDER_ID }}
+          KIRINUKI_AUTO_PRIVATE_SOURCE_CACHE: '1'
+        run: |
+          python - <<'PY'
+          import os, tempfile, json, subprocess
+          from pathlib import Path
+          from packages.shared.gdrive import get_drive_service
+          from packages import source_cache as c
+          from bilibili_source import video_duration
+          service=get_drive_service()
+          folder=c.resolve_cache_folder(service,os.environ["GDRIVE_PARENT_FOLDER_ID"])
+          if not folder: raise RuntimeError("Private cache unavailable")
+          source="cache_smoke_"+os.environ["GITHUB_RUN_ID"]
+          receipts=[]
+          try:
+              with tempfile.TemporaryDirectory() as d:
+                  root=Path(d); video=root/"source.mp4"
+                  subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","testsrc2=size=640x360:rate=30","-f","lavfi","-i","sine=frequency=440:sample_rate=44100","-t","4","-c:v","libx264","-crf","12","-pix_fmt","yuv420p","-c:a","aac",str(video)],check=True)
+                  assert video.stat().st_size>100000
+                  transcript=root/"transcript.json";transcript.write_text(json.dumps([{"start":0,"end":2,"text":"synthetic cache fixture"}]))
+                  provenance=root/"provenance.json";provenance.write_text(json.dumps({"mode":"synthetic_test"}))
+                  for stage,original in (("video",video),("transcript",transcript),("provenance",provenance)):
+                      receipt=c.save(service,folder,source,stage,original)
+                      assert receipt and c.private_folder(service,folder,os.environ["GDRIVE_PARENT_FOLDER_ID"])
+                      receipts.append(receipt)
+                      out=root/("restored_"+original.name)
+                      assert c.restore(service,folder,source,stage,out,receipt)
+                      assert c.digest(original)==c.digest(out)
+                      if stage=="video":assert abs(video_duration(out)-4)<0.2
+                      assert not c.restore(service,folder,"different_source",stage,root/"wrong",receipt)
+                      print("PRIVATE_CACHE_ROUNDTRIP",stage,receipt["bytes"],"PASS",flush=True)
+          finally:
+              # Delete only the synthetic records created by this test, not operator files.
+              for receipt in receipts:
+                  service.files().delete(fileId=receipt["fileId"]).execute()
+          print("PRIVATE_CACHE_PROVISION_AND_ROUNDTRIP_PASS")
+          PY
