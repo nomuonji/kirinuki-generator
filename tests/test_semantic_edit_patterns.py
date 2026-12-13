@@ -30,6 +30,11 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(s.focus_tracks([dict(startFrame=0,endFrame=135,rect=rect)],audit),[dict(startFrame=45,endFrame=90,rect=rect)])
         self.assertEqual(s.focus_tracks([dict(startFrame=60,endFrame=75,rect=rect)],audit),[])
         self.assertEqual(s.focus_tracks([dict(startFrame=0,endFrame=135,rect=rect)],{}),[])
+    def test_overlapping_focus_anchors_do_not_create_overlapping_tracks(self):
+        rect=dict(x=.2,y=.2,w=.5,h=.5)
+        audit=dict(focusRoles=["affection","response"],anchors=[dict(role="affection",startFrame=10,endFrame=50),dict(role="response",startFrame=40,endFrame=80)])
+        self.assertEqual(s.focus_tracks([dict(startFrame=0,endFrame=100,rect=rect)],audit),[dict(startFrame=10,endFrame=80,rect=rect)])
+        self.assertEqual(s.focus_tracks([dict(startFrame=0,endFrame=20,rect=rect)],audit),[])
     def test_explicit_affection_effect_requires_matching_flag(self):
         captions=[dict(startFrame=0,endFrame=45,text="好きだよ"),dict(startFrame=45,endFrame=90,text="私も好き")]
         d=dict(pattern="affection",beats=[dict(role="affection",index=0,quote="好きだよ"),dict(role="response",index=1,quote="私も好き")],evidenceFlags=[])

@@ -81,11 +81,19 @@ def focus_tracks(tracks,audit):
     focus=set(audit.get("focusRoles",[]))
     out=[]
     for t in tracks:
+        windows=[]
         for a in audit.get("anchors",[]):
             if a["role"] not in focus:continue
             start=max(t["startFrame"],a["startFrame"])
             end=min(t["endFrame"],a["endFrame"])
+            if end>start:windows.append((start,end))
+        merged=[]
+        for start,end in sorted(windows):
+            if merged and start<=merged[-1][1]:
+                merged[-1]=(merged[-1][0],max(end,merged[-1][1]))
+            else:merged.append((start,end))
+        for start,end in merged:
             if end-start>=30:
-                # Never generate a new crop from the semantic model.
+                # Never generate a new crop from the semantic model, or merge across a source track boundary.
                 out.append(dict(startFrame=start,endFrame=end,rect=t["rect"]))
     return sorted(out,key=lambda t:t["startFrame"])

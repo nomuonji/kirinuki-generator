@@ -53,7 +53,10 @@ jobs:
           assert result['sourceVolume']==1 and result['audio']==[]
           # Explicit synthetic fixture: simulate a confirmed crop and an added tone.
           # Production remains source-only. A gap in captions lets ducking be measured.
-          result['faceCrops']=[dict(startFrame=0,endFrame=120,rect=dict(x=.25,y=.20,w=.50,h=.57))]
+          simulated=dict(startFrame=0,endFrame=120,rect=dict(x=.25,y=.20,w=.50,h=.57))
+          result=prepare(props,'apps/remotion/public/pack-check/source.mp4',dict(pattern='affection',beats=[dict(role='affection',index=0,quote='本当に好き'),dict(role='response',index=1,quote='ありがとう')],evidenceFlags=[]),crops=[simulated])
+          assert result['faceCrops']==[simulated]
+          result['translationNotice']=True
           result['captions'][0]['endFrame']=30
           result['audio']=[dict(startFrame=0,endFrame=120,file='pack-check/tone.wav',volume=.10,duckWithCaptions=True)]
           Path('apps/remotion/pack-check.json').write_text(json.dumps(result,ensure_ascii=False))

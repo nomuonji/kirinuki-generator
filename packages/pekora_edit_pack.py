@@ -12,7 +12,7 @@ from packages import semantic_edit_patterns as semantic
 PACK_ID = "pekora-dense-v1"
 INKS = {"normal", "red", "gold", "yellow", "purple", "muted", "pink", "anxious", "blue", "cyan"}
 FULL = dict(x=0, y=0, w=1, h=1)
-EFFECT_FRAMES = {"hearts":30,"sparkles":24,"gloom":108}
+EFFECT_FRAMES = {v["kind"]:v["frames"] for v in semantic.EFFECTS.values()}
 
 def enabled():
     return os.environ.get("KIRINUKI_EDIT_PACK") == PACK_ID
@@ -62,7 +62,7 @@ def apply_plan(captions, decisions, duration):
     decisions=decisions if isinstance(decisions,list) else []
     accepted={}; effects=[]
     for d in decisions:
-        if not isinstance(d,dict) or len(accepted)>=4: continue
+        if not isinstance(d,dict) or len(accepted)>=semantic.CATALOG["limits"]["maxAccents"]: continue
         i=d.get("index")
         if type(i) is not int or i<0 or i>=len(captions) or i in accepted: continue
         row=captions[i]; ink=d.get("ink")
@@ -71,7 +71,7 @@ def apply_plan(captions, decisions, duration):
         bloom=d.get("bloom") is True and ink in {"purple","yellow","gold"} and n>=21
         accepted[i]={"ink":ink,"motion":"bloom" if bloom else "hold"}
         kind=d.get("effect")
-        if isinstance(kind,str) and kind in EFFECT_FRAMES and len(effects)<2:
+        if isinstance(kind,str) and kind in EFFECT_FRAMES and len(effects)<semantic.CATALOG["limits"]["maxEffects"]:
             a=row["startFrame"]; b=min(duration,a+EFFECT_FRAMES[kind])
             if b-a>=12 and not any(a<e["endFrame"] and b>e["startFrame"] for e in effects):
                 effects.append(dict(startFrame=a,endFrame=b,kind=kind))
@@ -167,9 +167,12 @@ def prepare(props,media,decisions,*,crops=None):
         text=str(c.get("text","")).strip()
         if text and b>a:
             effects.append(dict(startFrame=a,endFrame=b,kind="comment",text=text[:36]))
-    tracks=face_track(media,frames) if crops is None else crops
-    if semantic_audit["pattern"]!="manual":
-        tracks=semantic.focus_tracks(tracks,semantic_audit)
+    if semantic_audit["pattern"]=="manual" or semantic_audit.get("focusRoles"):
+        tracks=face_track(media,frames) if crops is None else crops
+        if semantic_audit["pattern"]!="manual":
+            tracks=semantic.focus_tracks(tracks,semantic_audit)
+    else:
+        tracks=[]
     return {**props,"durationInFrames":frames,"template":"pekora_dense","variant":0,
             "editPack":PACK_ID,"renderSpecVersion":3,"profile":"dense","layoutMode":"human",
             "sourceAspect":aspect,"smoothHumanCrop":True,"title":title_rows(props["topRichText"],props["bottomRichText"]),
