@@ -1,0 +1,74 @@
+name: Kirinuki owned-file editorial preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ops/recovery/owned-file-preview-20261214.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: kirinuki-owned-file-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONUNBUFFERED: '1'
+      OPENCODE_GO_MODEL: deepseek-v4.1-flash
+      HOOK_MODEL: deepseek-v4.1-flash
+      KIRINUKI_REVIEW_MODEL: deepseek-v4.1-flash
+      REACTION_MODEL: deepseek-v4.1-flash
+      OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      AMD_TOKENLAB_API_KEY: ${{ secrets.AMD_TOKENLAB_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/remotion/package-lock.json
+      - name: Prepare existing production dependencies
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          python -m pip install --disable-pip-version-check -r requirements.txt 'opencv-python-headless>=4.10,<5'
+          npm ci --prefix apps/remotion
+          (cd apps/remotion && npx remotion browser ensure)
+      - name: Load exact operator-owned Ganbaru source artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p owned-source
+          gh api repos/nomuonji/animation-factory/actions/artifacts/16648883658/zip > owned-source/source.zip
+          python - <<'PY'
+          import zipfile,hashlib,json
+          from pathlib import Path
+          folder=Path("owned-source")
+          with zipfile.ZipFile(folder/"source.zip") as z:
+              v=z.read("final.mp4")
+              assert hashlib.sha256(v).hexdigest()=="8fe57310acacaf0db202595cfa8efa0e32090bc18a2906283041e88efb1750bc"
+              (folder/"source.mp4").write_bytes(v)
+              t=json.loads(z.read("timeline.json"))
+              assert len(t["lines"])==len(t["start"])==len(t["duration"])==9
+              rows=[dict(start=a,end=a+b,text=s) for s,a,b in zip(t["lines"],t["start"],t["duration"])]
+              (folder/"transcript.json").write_text(json.dumps(rows,ensure_ascii=False),encoding="utf-8")
+          PY
+          rm owned-source/source.zip
+      - name: Run real LLM selection and new editor from existing source
+        run: |
+          python -m scripts.file_preview --video owned-source/source.mp4 --transcript owned-source/transcript.json --sha256 8fe57310acacaf0db202595cfa8efa0e32090bc18a2906283041e88efb1750bc --title 'Ganbaru 研究解説 代表場面' --concept '人が自分も損をして他人との差を縮めるという研究解説。実際の発言の前提、具体的な問い、研究の結果、結果の解釈と限界を含む自立した区間を選ぶ。発言にない数字や結論を足さない。' --out file-preview
+      - name: Save owner review only
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kirinuki-owned-file-preview
+          path: file-preview
+          if-no-files-found: ignore
+          retention-days: 3
