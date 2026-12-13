@@ -28,6 +28,7 @@ jobs:
         run: |
           import json, math, re, subprocess, sys, tempfile, time
           from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
           from packages.source_failure import classify_bbdown
           with tempfile.TemporaryDirectory(prefix="bili-ytdlp-") as d:
               root=Path(d)
